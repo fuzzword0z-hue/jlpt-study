@@ -770,6 +770,23 @@
     .tb-sec-t { font-size: 0.9rem; font-weight: 800; color: var(--heading); margin-bottom: 6px; }
     .tb-more > summary { font-size: 0.8rem; font-weight: 700; color: var(--primary); cursor: pointer; padding: 8px 2px; }
     .tb-more .ph-list { margin-top: 2px; }
+    .tl-step small { font-size: 0.6rem; opacity: 0.8; }
+    .tl-steps { gap: 3px; }
+    .tl-step { padding: 6px 1px; }
+    .tv-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+    .ph-known { display: inline-block; margin-left: 6px; font-size: 0.66rem; font-weight: 700; color: var(--green-text); background: var(--green-bg-2); border-radius: 8px; padding: 1px 6px; vertical-align: 2px; }
+    .ph-row.known { border-left: 3px solid var(--accent-green); }
+    .tq-word { font-size: 2rem; font-weight: 900; text-align: center; color: var(--heading); padding: 14px 8px 10px; overflow-wrap: anywhere; line-height: 1.35; }
+    .tc-ans { text-align: center; background: var(--amber-bg); border-radius: 10px; padding: 10px 12px; margin: 4px 0; cursor: pointer; }
+    .tc-ans .tc-ko { margin: 4px 0; }
+    .vc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .vc-card { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--card-bg); cursor: pointer; text-align: left; }
+    .vc-top { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+    .vc-icon { font-size: 1.4rem; }
+    .vc-name { font-size: 0.86rem; font-weight: 800; color: var(--heading); line-height: 1.35; }
+    .vc-count { font-size: 0.74rem; color: var(--text-muted); }
+    .vc-bar { width: 100%; height: 4px; background: var(--tag-bg); border-radius: 2px; overflow: hidden; }
+    .vc-bar span { display: block; height: 100%; background: var(--accent-green); }
     .big-phrase { position: fixed; inset: 0; z-index: 120; background: var(--card-bg); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; gap: 14px; }
     .big-phrase.open { display: flex; }
     .bp-ja { font-size: 2.1rem; font-weight: 900; color: var(--heading); line-height: 1.45; overflow-wrap: anywhere; }
@@ -1015,6 +1032,7 @@
     <section id="tab-talk" class="tab-content"><div id="talk-today"></div></section>
     <section id="tab-tplan" class="tab-content"><div id="tplan-view"></div></section>
     <section id="tab-tlesson" class="tab-content"><div id="tlesson-view"></div></section>
+    <section id="tab-tvocab" class="tab-content"><div id="tvocab-view"></div></section>
     <section id="tab-tbook" class="tab-content"><div id="tbook-view"></div></section>
     <section id="tab-tstar" class="tab-content"><div id="tstar-view"></div></section>
   </main>
@@ -1057,6 +1075,10 @@
     <button id="nav-tplan" data-course="talk" class="nav-btn" onclick="switchTab('tplan', this)">
       <span class="nav-icon">📅</span>
       <span>일정</span>
+    </button>
+    <button id="nav-tvocab" data-course="talk" class="nav-btn" onclick="switchTab('tvocab', this)">
+      <span class="nav-icon">📒</span>
+      <span>단어</span>
     </button>
     <button id="nav-tbook" data-course="talk" class="nav-btn" onclick="switchTab('tbook', this)">
       <span class="nav-icon">📗</span>
@@ -1115,6 +1137,7 @@
   <script src="scene-dialog-data.js"></script>
   <script src="audio/clips.js"></script>
   <script src="talk-data.js"></script>
+  <script src="talk-vocab.js"></script>
 
   <!-- PWA Service Worker -->
   <script>
@@ -1526,8 +1549,10 @@
       if (active('tab-reading')) renderReading();
       if (active('tab-listen') && listenMode === 'practice') renderListen();
       if (active('tab-stats')) renderStatsDashboard();
+      talkMigrateStamps();
       if (active('tab-talk')) renderTalkToday();
       if (active('tab-tplan')) renderTalkPlan();
+      if (active('tab-tvocab')) { talk.cards = null; talk.quiz = null; renderTalkVocab(); }
       if (active('tab-tstar')) { talk.cards = null; talk.quiz = null; renderTalkStar(); }
     }
 
@@ -5063,7 +5088,7 @@
       { id: 'n1', icon: '📕', name: 'N1', ready: false },
       { id: 'talk', icon: '✈️', name: '실용회화', ready: true }
     ];
-    const TALK_TABS = ['talk', 'tplan', 'tlesson', 'tbook', 'tstar'];
+    const TALK_TABS = ['talk', 'tplan', 'tlesson', 'tvocab', 'tbook', 'tstar'];
     function tabCourse(tab) { return tab === 'home' ? 'home' : TALK_TABS.includes(tab) ? 'talk' : 'n2'; }
     let course = 'home';
     function setCourse(c) {
@@ -5080,22 +5105,31 @@
     function enterCourse(c) { switchTab(c === 'talk' ? 'talk' : 'today'); window.scrollTo(0, 0); }
     function goHome() { switchTab('home'); window.scrollTo(0, 0); }
 
-    // ===== ✈️ 실용회화 코스 (데이터: talk-data.js) =====
-    // 기록(백업 파일에 함께 들어감): z:레슨id:단계 = 1 또는 퀴즈 점수 'n/m' · z:s:일본어 = 1(⭐ 별표) · z:q:레슨id:문항 = 'o'·'x'(확인 퀴즈 마지막 결과)
+    // ===== ✈️ 실용회화 코스 (데이터: talk-data.js · talk-vocab.js) =====
+    // 하루 약 2시간 = 단계별 분량(min). 기록(백업 파일에 함께 들어감):
+    //   z:레슨id:단계키 = 1 또는 퀴즈 점수 'n/m' · z:s:일본어 = 1(⭐ 별표) · z:q:레슨id:문항 = 'o'·'x'(확인 퀴즈 마지막 결과) · z:w:단어 = 1 외움 / 0 아직
     const TALK_STEPS = [
-      { icon: '🔊', name: '들을 말' }, { icon: '🗣️', name: '말할 표현' }, { icon: '🎧', name: '모범 대화' },
-      { icon: '🎭', name: '역할 연기' }, { icon: '✅', name: '확인 퀴즈' }
+      { k: 'rev', icon: '🔁', name: '복습', min: 10 }, { k: 'vocab', icon: '📒', name: '단어', min: 30 },
+      { k: 'hear', icon: '🔊', name: '듣기', min: 20 }, { k: 'say', icon: '🗣️', name: '말하기', min: 20 },
+      { k: 'dlg', icon: '🎧', name: '대화', min: 20 }, { k: 'rp', icon: '🎭', name: '역할', min: 10 }, { k: 'quiz', icon: '✅', name: '퀴즈', min: 10 }
     ];
-    const TALK_RSTEPS = [{ icon: '🗣️', name: '말하기 카드' }, { icon: '🎭', name: '롤플레이' }, { icon: '✅', name: '복습 퀴즈' }];
-    const talk = { id: null, step: 0, from: 'talk', hide: '', quiz: null, rp: null, cards: null, book: 'all', q: '' };
+    const TALK_RSTEPS = [
+      { k: 'vocab', icon: '📒', name: '단어', min: 30 }, { k: 'cards', icon: '🗣️', name: '말하기', min: 30 },
+      { k: 'rp', icon: '🎭', name: '롤플레이', min: 30 }, { k: 'quiz', icon: '✅', name: '퀴즈', min: 30 }
+    ];
+    const talk = { id: null, step: 0, from: 'talk', hide: '', quiz: null, rp: null, cards: null, book: 'all', q: '', vcat: null, vq: '' };
     let talkRefs = [];   // 화면에 그린 표현 목록 (버튼은 번호로 가리킴 — 따옴표가 든 일본어를 onclick에 직접 넣지 않으려고)
     function talkDay(id) { return TALK_PLAN.days.find(d => d.id === id); }
     function talkReviewIds(day) { return day.review === 'all' ? TALK_PLAN.days.filter(d => !d.review).map(d => d.id) : (day.review || []); }
     function talkReady(day) { return !!TALK_LESSONS[day.id] && talkReviewIds(day).every(id => TALK_LESSONS[id]); }
     function talkSteps(day) { return day.review ? TALK_RSTEPS : TALK_STEPS; }
-    function talkStepDone(id, i) { const v = stampV(`z:${id}:${i}`); return v !== undefined && v !== null && v !== 0; }
+    function talkStepKey(id, i) { const d = talkDay(id), s = d && talkSteps(d)[i]; return s ? s.k : String(i); }
+    function talkStepDone(id, i) { const v = stampV(`z:${id}:${talkStepKey(id, i)}`); return v !== undefined && v !== null && v !== 0; }
+    function setTalkStepDone(v) { setStamp(`z:${talk.id}:${talkStepKey(talk.id, talk.step)}`, v || 1); persist(); }
     function talkDoneSteps(day) { return talkSteps(day).filter((s, i) => talkStepDone(day.id, i)).length; }
     function talkDayDone(day) { return talkReady(day) && talkDoneSteps(day) === talkSteps(day).length; }
+    function talkTotalMin(day) { return talkSteps(day).reduce((a, s) => a + s.min, 0); }
+    function talkLeftMin(day) { return talkSteps(day).reduce((a, s, i) => a + (talkStepDone(day.id, i) ? 0 : s.min), 0); }
     function talkNo(day) { return day.final ? '총정리' : day.review ? 'R' + day.id.slice(1) : 'T' + Number(day.id.slice(1)); }
     function talkDday() {
       const t = todayStr(), diff = Math.round((dateObj(TALK_PLAN.depart) - dateObj(t)) / 86400000);
@@ -5103,12 +5137,25 @@
       if (diff === 0) return '오늘 출국 ✈️';
       return t <= TALK_PLAN.back ? '여행 중 ✈️' : '다녀왔어요';
     }
+    // 예전 기록(단계 번호 z:t01:0 …) → 단계 이름(z:t01:hear …)으로 옮기기
+    function talkMigrateStamps() {
+      const OLD_L = ['hear', 'say', 'dlg', 'rp', 'quiz'], OLD_R = ['cards', 'rp', 'quiz'];
+      let changed = false;
+      Object.keys(studyState.stamps).forEach(k => {
+        const m = /^z:([a-z]+\d+|fin):(\d)$/.exec(k); if (!m) return;
+        const day = talkDay(m[1]);
+        const nk = day && (day.review ? OLD_R : OLD_L)[Number(m[2])];
+        if (nk && studyState.stamps[`z:${m[1]}:${nk}`] === undefined) studyState.stamps[`z:${m[1]}:${nk}`] = studyState.stamps[k];
+        delete studyState.stamps[k]; changed = true;
+      });
+      if (changed) persist();
+    }
 
-    // --- 소리: 상대(점원)는 레슨마다 정한 목소리, 내 대사는 '내 목소리' 설정(여·남) ---
+    // --- 소리: 상대(점원)는 대화마다 정한 목소리, 내 대사는 '내 목소리' 설정(여·남), 단어·간판은 안내 목소리 ---
     function talkMyVoice() { try { return localStorage.getItem('jp_talk_me') === 'M' ? 'M' : 'F'; } catch (e) { return 'F'; } }
     function setTalkMyVoice(v) { try { localStorage.setItem('jp_talk_me', v); } catch (e) {} talkRerender(); }
     function talkSpeaker(who, v) { return who === 'A' ? (talkMyVoice() === 'M' ? 'M2' : 'F2') : who === 'B' ? (v === 'M1' ? 'M' : 'F') : 'F'; }
-    const TALK_TTS_FIX = [[/9ホテル/g, 'ナインホテル'], [/Wi-Fi/g, 'ワイファイ'], [/ATM/g, 'エーティーエム'], [/QR/g, 'キューアール'], [/[「」]/g, '']];
+    const TALK_TTS_FIX = [[/9ホテル/g, 'ナインホテル'], [/Wi-Fi/g, 'ワイファイ'], [/ATM/g, 'エーティーエム'], [/QR/g, 'キューアール'], [/L\.O\./g, 'ラストオーダー'], [/[「」〜]/g, '']];
     function talkTtsText(t) { return TALK_TTS_FIX.reduce((s, [re, to]) => s.replace(re, to), String(t || '')); }
     // 미리 녹음한 파일이 있으면 파일로 (audio/talk-clips.js: { 레슨id: [키, …] } → audio/talk/레슨id/키.mp3, 내 대사 남성 목소리는 키+'m')
     function talkClip(lid, key, who) {
@@ -5116,7 +5163,7 @@
       const k = who === 'A' && talkMyVoice() === 'M' ? key + 'm' : key;
       return TALK_CLIPS[lid].includes(k) ? `audio/talk/${lid}/${k}.mp3` : null;
     }
-    // 표현 하나 = { ja, kana, ko, note, lid(레슨), key(녹음 키), who('A' 나 · 'B' 상대 · 'N' 안내), v(상대 목소리), tts(읽을 글자) }
+    // 표현 하나 = { ja, kana, ko, note, lid(레슨), key(녹음 키), who('A' 나 · 'B' 상대 · 'N' 안내), v(상대 목소리), tts(읽을 글자), word(단어장) }
     function talkSeqItem(r, gap) {
       const s = talkSpeaker(r.who, r.v), text = talkTtsText(r.tts || r.ja), clip = talkClip(r.lid, r.key, r.who);
       const it = clip ? { clip, s, text } : { s, text };
@@ -5126,26 +5173,44 @@
     function tref(r) { talkRefs.push(r); return talkRefs.length - 1; }
     function talkPlay(n) { const r = talkRefs[n]; if (r) speakSeq([talkSeqItem(r)]); }
     function talkLessonRefs(lid) {
-      const L = TALK_LESSONS[lid], v = L.dlg ? L.dlg.v : 'F1';
+      const L = TALK_LESSONS[lid], dl = L.dlgs || [], v = dl[0] ? dl[0].v : 'F1';
+      const dlgs = dl.map((D, di) => ({ ...D, refs: D.lines.map((ln, i) => ({ ja: ln[1], ko: ln[2], lid, key: `d${di}_${i}`, who: ln[0], v: D.v, other: D.other })) }));
       return {
         hear: (L.hear || []).map((h, i) => ({ ja: h[0], kana: h[1], ko: h[2], note: h[3], lid, key: 'h' + i, who: 'B', v })),
         say: (L.say || []).map((x, i) => ({ ja: x[0], kana: x[1], ko: x[2], note: x[3], lid, key: 's' + i, who: 'A',
           swaps: (x[4] || []).map((w, j) => ({ ja: w[0], ko: w[1], lid, key: `s${i}_${j}`, who: 'A' })) })),
         signs: (L.signs || []).map((g, i) => ({ ja: g[0], kana: g[1], ko: g[2], lid, key: 'g' + i, who: 'N', tts: g[1] || g[0] })),
-        lines: L.dlg ? L.dlg.lines.map((ln, i) => ({ ja: ln[1], ko: ln[2], lid, key: 'd' + i, who: ln[0], v })) : []
+        dlgs, lines: dlgs.flatMap(D => D.refs)
       };
     }
-    // 별표·퀴즈에서 일본어 문장으로 표현 찾기 (말할 표현 > 들을 말 > 대화 > 간판 순)
+    // --- 단어장 (talk-vocab.js) ---
+    function talkVocabCat(id) { return (typeof TALK_VOCAB !== 'undefined' ? TALK_VOCAB : []).find(c => c.id === id); }
+    function talkWordRef(w, cat) { return { ja: w[0], kana: w[1], ko: w[2], note: w[3], who: 'N', tts: w[1] || w[0], lid: 'v', key: null, word: true, cat: cat.id }; }
+    function talkCatWords(cat) { return cat.words.map(w => talkWordRef(w, cat)); }
+    function talkCatLesson(catId) { return TALK_PLAN.days.find(d => (d.vocab || []).includes(catId)); }
+    function talkVocabCats() {   // 레슨 날짜 순서
+      const order = c => { const d = talkCatLesson(c.id); return d ? d.d : '9999'; };
+      return (typeof TALK_VOCAB !== 'undefined' ? TALK_VOCAB : []).slice().sort((a, b) => order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0);
+    }
+    function talkDayCats(day) {
+      const ids = day.review ? talkReviewIds(day).flatMap(lid => (talkDay(lid) || {}).vocab || []) : (day.vocab || []);
+      return [...new Set(ids)].map(talkVocabCat).filter(Boolean);
+    }
+    function talkDayWordRefs() { const seen = new Set(); return talkDayCats(talkDay(talk.id)).flatMap(talkCatWords).filter(r => !seen.has(r.ja) && seen.add(r.ja)); }
+    function talkWordKnown(ja) { return stampV('z:w:' + ja) === 1; }
+    function talkAllWords() { const seen = new Set(); return talkVocabCats().flatMap(talkCatWords).filter(r => !seen.has(r.ja) && seen.add(r.ja)); }
+    // 별표·퀴즈에서 일본어로 표현 찾기 (말할 표현 > 들을 말 > 대화 > 롤플레이 > 간판 > 단어 순)
     let talkIndexCache = null;
     function talkIndex() {
       if (talkIndexCache) return talkIndexCache;
-      const m = new Map(), add = r => { if (!m.has(r.ja)) m.set(r.ja, r); };
+      const m = new Map(), add = r => { if (r.ja && !m.has(r.ja)) m.set(r.ja, r); };
       const lids = Object.keys(TALK_LESSONS).filter(id => !TALK_LESSONS[id].scenes);
       lids.forEach(lid => { const R = talkLessonRefs(lid); R.say.forEach(r => { add(r); r.swaps.forEach(add); }); });
       lids.forEach(lid => talkLessonRefs(lid).hear.forEach(add));
       lids.forEach(lid => talkLessonRefs(lid).lines.forEach(add));
-      Object.keys(TALK_LESSONS).filter(id => TALK_LESSONS[id].scenes).forEach(lid => talkRpLines(talkDay(lid)).forEach(r => { if (r.ja) add(r); }));
+      Object.keys(TALK_LESSONS).filter(id => TALK_LESSONS[id].scenes && talkDay(id)).forEach(lid => talkRpLines(talkDay(lid)).forEach(add));
       lids.forEach(lid => talkLessonRefs(lid).signs.forEach(add));
+      talkVocabCats().forEach(c => talkCatWords(c).forEach(add));
       return (talkIndexCache = m);
     }
     function talkStarOn(ja) { return stampV('z:s:' + ja) === 1; }
@@ -5159,9 +5224,10 @@
     function talkRow(r, opts) {
       const n = tref(r), on = talkStarOn(r.ja), big = opts && opts.big;
       const swaps = (r.swaps || []).map(w => `<div class="ph-swap" onclick="event.stopPropagation(); this.closest('.ph-row').classList.add('reveal'); talkPlay(${tref(w)})"><span class="ph-swap-ja">↔ ${escapeHtml(w.ja)}</span><span class="ph-swap-ko">${escapeHtml(w.ko)}</span></div>`).join('');
-      return `<div class="ph-row" onclick="this.classList.add('reveal'); talkPlay(${n})">
+      const known = r.word && talkWordKnown(r.ja);
+      return `<div class="ph-row${known ? ' known' : ''}" onclick="this.classList.add('reveal'); talkPlay(${n})">
           <div class="ph-body">
-            <div class="ph-ja">${escapeHtml(r.ja)}</div>
+            <div class="ph-ja">${escapeHtml(r.ja)}${known ? '<span class="ph-known">✓ 외움</span>' : ''}</div>
             ${r.kana ? `<div class="ph-kana">${escapeHtml(r.kana)}</div>` : ''}
             ${r.ko ? `<div class="ph-ko">${escapeHtml(r.ko)}</div>` : ''}
             ${r.note ? `<div class="ph-note">💬 ${escapeHtml(r.note)}</div>` : ''}
@@ -5186,17 +5252,19 @@
     function talkRerender() {
       const on = id => document.getElementById(id).classList.contains('active');
       if (on('tab-tlesson')) renderTalkLesson();
+      else if (on('tab-tvocab')) renderTalkVocab();
       else if (on('tab-tstar')) renderTalkStar();
       else if (on('tab-tbook')) renderTalkBookList();
     }
     function talkHideSeg(modes) {
-      return `<div class="seg">${modes.map(([v, label]) => `<button class="${talk.hide === v ? 'active' : ''}" onclick="talk.hide='${v}'; renderTalkLesson()">${label}</button>`).join('')}</div>`;
+      return `<div class="seg">${modes.map(([v, label]) => `<button class="${talk.hide === v ? 'active' : ''}" onclick="talk.hide='${v}'; talkRerender()">${label}</button>`).join('')}</div>`;
     }
     function talkVoiceSeg() {
       const me = talkMyVoice();
       return `<div class="tl-voice">내 대사 목소리<div class="seg"><button class="${me === 'F' ? 'active' : ''}" onclick="setTalkMyVoice('F')">여</button><button class="${me === 'M' ? 'active' : ''}" onclick="setTalkMyVoice('M')">남</button></div></div>`;
     }
     function talkMark(sel, i, cls) { document.querySelectorAll(sel).forEach((x, k) => x.classList.toggle(cls || 'playing', k === i)); }
+    function talkStopMarks() { stopSpeech(); document.querySelectorAll('.dl-line.playing, .dl-line.cue, .ph-row.playing').forEach(x => x.classList.remove('playing', 'cue')); }
 
     // --- 오늘 ---
     function talkDayRow(d, from) {
@@ -5209,13 +5277,14 @@
     }
     function talkTodayCard(day, label) {
       const L = TALK_LESSONS[day.id], steps = talkSteps(day), nd = talkDoneSteps(day), ready = talkReady(day);
+      const left = talkLeftMin(day), total = talkTotalMin(day);
       return `<div class="tt-card${talkDayDone(day) ? ' done' : ''}">
-          <div class="tt-label">${label}</div>
+          <div class="tt-label">${label} · 약 ${Math.round(total / 60 * 10) / 10}시간</div>
           <div class="tt-title"><span class="tt-no">${talkNo(day)}</span>${escapeHtml(day.title)}</div>
           ${L && L.where ? `<div class="tt-where">📍 ${escapeHtml(L.where)}</div>` : ''}
-          ${ready ? `<div class="tt-steps">${steps.map((s, i) => `<span class="tt-dot${talkStepDone(day.id, i) ? ' on' : ''}">${talkStepDone(day.id, i) ? '✓' : s.icon} ${s.name}</span>`).join('')}</div>
-            <button class="btn btn-primary tt-go" onclick="openTalkLesson('${day.id}', null, 'talk')">${nd === 0 ? '▶ 시작하기' : nd < steps.length ? `▶ 이어서 하기 (${nd}/${steps.length})` : '🔁 다시 보기'}</button>`
-          : `<div class="talk-empty" style="margin-top:10px;">🛠️ 이 레슨은 준비 중이에요. 곧 추가할게요.<br>그동안 앞 레슨과 ⭐ 복습을 해 두세요.</div>`}
+          ${ready ? `<div class="tt-steps">${steps.map((s, i) => `<span class="tt-dot${talkStepDone(day.id, i) ? ' on' : ''}">${talkStepDone(day.id, i) ? '✓' : s.icon} ${s.name} ${s.min}분</span>`).join('')}</div>
+            <button class="btn btn-primary tt-go" onclick="openTalkLesson('${day.id}', null, 'talk')">${nd === 0 ? '▶ 시작하기' : nd < steps.length ? `▶ 이어서 하기 · 남은 시간 약 ${left}분` : '🔁 다시 보기'}</button>`
+          : `<div class="talk-empty" style="margin-top:10px;">🛠️ 이 레슨은 준비 중이에요. 곧 추가할게요.<br>그동안 앞 레슨, 📒 단어장, ⭐ 복습을 해 두세요.</div>`}
         </div>`;
     }
     function renderTalkToday() {
@@ -5234,29 +5303,30 @@
             <button class="btn btn-primary tt-go" onclick="talk.book='${trip.d}'; talk.q=''; switchTab('tbook')">📗 오늘 쓸 표현 보기</button></div>`;
       } else if (t < TALK_PLAN.depart) {
         main = `<div class="tt-card"><div class="tt-label">🎉 레슨을 모두 마친 기간</div><div class="tt-title">출발 전 마무리</div>
-            <div class="tt-trip">⭐ 복습으로 약한 표현을 다시 말해 보고, 회화집에서 날짜별 표현을 한 번씩 소리 내어 읽어 두세요.</div>
+            <div class="tt-trip">⭐ 복습으로 약한 표현을 다시 말해 보고, 📒 단어장의 못 외운 단어와 회화집의 날짜별 표현을 한 번씩 소리 내어 읽어 두세요.</div>
             <button class="btn btn-primary tt-go" onclick="switchTab('tstar')">⭐ 복습하기</button></div>`;
       } else {
         main = `<div class="tt-card"><div class="tt-label">🏠 다녀왔어요</div><div class="tt-title">여행 수고 많았어요!</div>
-            <div class="tt-trip">회화집과 ⭐ 복습은 언제든 다시 볼 수 있어요.</div></div>`;
+            <div class="tt-trip">회화집·단어장·⭐ 복습은 언제든 다시 볼 수 있어요.</div></div>`;
       }
       const next = today ? days[days.indexOf(today) + 1] : null;
       const stars = talkStarList().length, wrong = talkWrongList().length;
+      const words = talkAllWords(), known = words.filter(r => talkWordKnown(r.ja)).length;
       el.innerHTML = `
         <div class="talk-head">
           <div class="row1"><span class="date">${fmtDate(t)}</span><span class="dday">${talkDday()}</span></div>
           <div class="sub">✈️ ${escapeHtml(TALK_PLAN.trip)} · ${fmtDate(TALK_PLAN.depart)}~${fmtDate(TALK_PLAN.back)}</div>
           <div class="talk-bar"><div style="width:${Math.round(done / days.length * 100)}%"></div></div>
-          <div class="sub">레슨 ${done} / ${days.length} 완료 · 하루 20~30분</div>
+          <div class="sub">레슨 ${done} / ${days.length} 완료 · 하루 약 2시간 · 외운 단어 ${known} / ${words.length}</div>
         </div>
         ${main}
         ${missed.length ? `<div class="tl-sec">⏰ 밀린 레슨 <small>못 한 날 것도 차근차근 — 순서대로 하면 좋아요</small></div><div class="tp-list">${missed.map(d => talkDayRow(d, 'talk')).join('')}</div>` : ''}
         ${next && talkReady(next) ? `<div class="tl-sec">➡️ 내일 레슨 <small>시간이 남으면 미리 해도 돼요</small></div><div class="tp-list">${talkDayRow(next, 'talk')}</div>` : ''}
         <div class="quick-links" style="margin-top:14px;">
           <button class="quick-link" onclick="switchTab('tplan')">📅 전체 일정<small>${md(TALK_PLAN.start)}~${md(TALK_PLAN.end)} · ${days.length}일 계획</small></button>
+          <button class="quick-link" onclick="switchTab('tvocab')">📒 여행 단어장<small>가게·식당·시장·교통 ${words.length}개</small></button>
           <button class="quick-link" onclick="switchTab('tbook')">📗 여행 회화집<small>상황별·날짜별 · 크게 보여 주기</small></button>
           <button class="quick-link" onclick="switchTab('tstar')">⭐ 복습<small>별표 ${stars}개 · 틀린 퀴즈 ${wrong}개</small></button>
-          <button class="quick-link" onclick="openSettings()">⚙️ 소리 설정<small>음성 속도 · 목소리 확인</small></button>
         </div>`;
     }
 
@@ -5265,8 +5335,8 @@
       const days = TALK_PLAN.days;
       const weeks = [[0, 7, '1주 · 기초 + 도착 날'], [7, 14, '2주 · 먹고 다니기'], [14, 21, '3주 · 쇼핑과 마지막 날'], [21, 22, '마무리']];
       document.getElementById('tplan-view').innerHTML = `
-        <div class="tl-tip">📌 <b>이렇게 공부해요</b> — 평일은 레슨 하나: ① 들을 말 → ② 말할 표현 → ③ 모범 대화·섀도잉 → ④ 역할 연기 → ⑤ 확인 퀴즈 (20~30분).
-          일요일(R)은 그 주 복습: 말하기 카드 → 여행 장면 롤플레이 → 복습 퀴즈. 못 한 날은 '밀린 레슨'으로 남고, 미리 해도 돼요.</div>
+        <div class="tl-tip">📌 <b>하루 약 2시간</b> — 평일 레슨: 🔁 어제 복습 10분 → 📒 단어 30분 → 🔊 기초·듣기 20분 → 🗣️ 말하기 20분 → 🎧 대화 2개·섀도잉 20분 → 🎭 역할 연기 10분 → ✅ 퀴즈 10분.
+          일요일(R): 📒 그 주 단어 총복습 → 🗣️ 말하기 카드 → 🎭 여행 장면 롤플레이 → ✅ 복습 퀴즈 (각 30분). 못 한 날은 '밀린 레슨'으로 남고, 미리 해도 돼요.</div>
         ${weeks.map(([a, b, name]) => `<div class="tp-week">${name} <small>${md(days[a].d)}~${md(days[b - 1].d)}</small></div>
           <div class="tp-list">${days.slice(a, b).map(d => talkDayRow(d, 'tplan')).join('')}</div>`).join('')}
         <div class="tp-week">✈️ 여행 일정과 연결 <small>누르면 그날 쓸 표현 (회화집)</small></div>
@@ -5293,7 +5363,7 @@
     }
     function finishTalkStep() {
       const day = talkDay(talk.id);
-      setStamp(`z:${day.id}:${talk.step}`, 1); persist();
+      setTalkStepDone(1);
       if (talk.step < talkSteps(day).length - 1) setTalkStep(talk.step + 1); else renderTalkLesson();
     }
     function talkNextBtn(day) {
@@ -5307,28 +5377,69 @@
       if (!day) { el.innerHTML = ''; return; }
       const L = TALK_LESSONS[day.id], steps = talkSteps(day), ready = talkReady(day);
       let body;
-      if (!ready) body = `<div class="talk-empty">🛠️ 이 레슨은 아직 준비 중이에요.<br>${fmtDate(day.d)} 전에 추가할게요. 그동안 앞 레슨이나 ⭐ 복습을 해 주세요.</div>`;
-      else {
-        const kinds = day.review ? ['cards', 'rp', 'quiz'] : ['hear', 'say', 'dlg', 'rp', 'quiz'];
-        body = { hear: talkViewHear, say: talkViewSay, dlg: talkViewDlg, rp: talkViewRp, quiz: talkViewQuiz, cards: talkViewCards }[kinds[talk.step]](day);
-      }
+      if (!ready) body = `<div class="talk-empty">🛠️ 이 레슨은 아직 준비 중이에요.<br>${fmtDate(day.d)} 전에 추가할게요. 그동안 앞 레슨, 📒 단어장, ⭐ 복습을 해 주세요.</div>`;
+      else body = { rev: talkViewRev, vocab: talkViewVocab, hear: talkViewHear, say: talkViewSay, dlg: talkViewDlg, rp: talkViewRp, quiz: talkViewQuiz, cards: talkViewCards }[steps[talk.step].k](day);
+      const left = talkLeftMin(day);
       el.innerHTML = `
         <div class="tl-head">
           <button class="tl-back" onclick="switchTab(talk.from)" aria-label="뒤로">‹</button>
-          <div class="tl-headtxt"><div class="tl-no">${talkNo(day)} · ${fmtDate(day.d)}</div><div class="tl-title">${escapeHtml(day.title)}</div></div>
+          <div class="tl-headtxt"><div class="tl-no">${talkNo(day)} · ${fmtDate(day.d)}${ready ? ` · ${left ? `남은 시간 약 ${left}분` : '오늘 분량 완료'}` : ''}</div><div class="tl-title">${escapeHtml(day.title)}</div></div>
         </div>
         ${L && L.where ? `<div class="tl-where">📍 ${escapeHtml(L.where)}</div>` : ''}
-        ${talkDayDone(day) ? '<div class="tl-done">🎉 이 레슨을 모두 마쳤어요. 여행 전에 한 번 더 들어 두면 좋아요.</div>' : ''}
-        ${ready ? `<div class="tl-steps">${steps.map((s, i) => `<button class="tl-step${i === talk.step ? ' active' : ''}${talkStepDone(day.id, i) ? ' done' : ''}" onclick="setTalkStep(${i})"><span class="tl-step-ic">${talkStepDone(day.id, i) ? '✓' : s.icon}</span><span>${s.name}</span></button>`).join('')}</div>` : ''}
+        ${talkDayDone(day) ? '<div class="tl-done">🎉 오늘 분량(약 2시간)을 모두 마쳤어요. 여행 전에 한 번 더 들어 두면 좋아요.</div>' : ''}
+        ${ready ? `<div class="tl-steps">${steps.map((s, i) => `<button class="tl-step${i === talk.step ? ' active' : ''}${talkStepDone(day.id, i) ? ' done' : ''}" onclick="setTalkStep(${i})"><span class="tl-step-ic">${talkStepDone(day.id, i) ? '✓' : s.icon}</span><span>${s.name}</span><small>${s.min}분</small></button>`).join('')}</div>` : ''}
         <div id="tl-body">${body}</div>`;
+    }
+    // ① 어제 복습: 앞 레슨 '말할 표현' + ⭐ 별표 표현을 한국어 보고 말하기
+    function talkPrevLesson(day) {
+      const i = TALK_PLAN.days.indexOf(day);
+      for (let k = i - 1; k >= 0; k--) { const d = TALK_PLAN.days[k]; if (!d.review && TALK_LESSONS[d.id]) return d; }
+      return null;
+    }
+    function talkViewRev(day) {
+      const prev = talkPrevLesson(day);
+      if (!talk.cards || talk.cards.src !== 'step') {
+        const seen = new Set(), list = [];
+        const stars = talkStarList().filter(r => r.ko && !r.word).slice(0, 10);
+        (prev ? talkLessonRefs(prev.id).say : []).concat(stars).forEach(r => { if (!seen.has(r.ja)) { seen.add(r.ja); list.push(r); } });
+        if (!list.length) {
+          return `<div class="tl-tip">✈️ 첫날이라 복습 대신 <b>여행 미리 보기</b> — 4일 일정을 읽으며 어떤 장면에서 일본어를 쓰게 될지 떠올려 보세요. 이 장면들이 앞으로 3주 동안의 레슨이에요.</div>
+            <div class="tp-list">${TALK_PLAN.tripDays.map(x => `<div class="tp-row" style="cursor:default;"><span class="tp-title"><b>${escapeHtml(x.label)}</b><br><small style="color:var(--text-muted);">${escapeHtml(x.plan)}</small></span></div>`).join('')}</div>
+            ${talkNextBtn(day)}`;
+        }
+        startTalkCards(list, 'step');
+      }
+      return `<div class="tl-tip">🔁 <b>어제 복습</b> — ${prev ? `${talkNo(prev)} 「${escapeHtml(prev.title)}」의 말할 표현` : ''}${prev && talkStarList().some(r => r.ko && !r.word) ? ' + ' : ''}${talkStarList().some(r => r.ko && !r.word) ? '⭐ 별표 표현' : ''}을 한국어만 보고 일본어로 말해 봐요.</div>${talkCardsHtml()}`;
+    }
+    // ② 단어: 그날(복습 날은 그 주) 여행 단어 → 가리고 외우기 → 카드 → 단어 퀴즈
+    function talkViewVocab(day) {
+      const back = `<button class="tl-backlink" onclick="stopSpeech(); talk.cards=null; talk.quiz=null; renderTalkLesson()">‹ 단어 목록</button>`;
+      if (talk.cards && talk.cards.src === 'vstep') return back + talkCardsHtml();
+      if (talk.quiz && talk.quiz.src === 'vstep') return back + talkQuizHtml();
+      const cats = talkDayCats(day), refs = talkDayWordRefs();
+      const known = refs.filter(r => talkWordKnown(r.ja)).length, nq = day.review ? 30 : 15;
+      return `
+        <div class="tl-tip">📒 <b>${day.review ? '이번 주 단어 총복습' : '오늘 외울 여행 단어'} ${refs.length}개</b> (외움 ${known}) — ① 듣고 보기 → ② '일본어 가리기'로 뜻 떠올리기 → ③ 🃏 카드로 외우기 → ④ 📝 단어 퀴즈 ${nq}문제로 마무리. 퀴즈를 끝내면 이 단계가 완료돼요.</div>
+        <div class="tl-ctrl"><button class="btn btn-sm btn-soft" onclick="talkPlayWords('#tl-body', talkDayWordRefs())">▶ 전체 듣기</button><button class="btn btn-sm btn-plain" onclick="talkStopMarks()">⏹</button>${talkHideSeg([['', '전부 보기'], ['ja', '일본어 가리기'], ['ko', '뜻 가리기']])}</div>
+        <div class="tv-actions">
+          <button class="btn btn-plain" onclick="startTalkCards(talkDayWordRefs(), 'vstep'); renderTalkLesson(); window.scrollTo(0, 0)">🃏 카드로 외우기</button>
+          <button class="btn btn-primary" onclick="startTalkQuiz(talkWordQuiz(talkDayWordRefs(), ${nq}), 'vstep'); renderTalkLesson(); window.scrollTo(0, 0); talkQuizAuto()">📝 단어 퀴즈 ${nq}문제</button>
+        </div>
+        ${cats.map(c => `<div class="tl-sec">${c.icon} ${escapeHtml(c.name)} <small>📍 ${escapeHtml(c.where)}</small></div>
+          <div class="ph-list${talk.hide ? ' hide-' + talk.hide : ''}">${talkCatWords(c).map(r => talkRow(r)).join('')}</div>`).join('')}
+        ${talkNextBtn(day)}`;
+    }
+    function talkPlayWords(scope, list) {
+      const sel = scope + ' .ph-list .ph-row';
+      speakSeq(list.map(r => talkSeqItem(r, 700)), () => talkMark(sel, -1), i => { talkMark(sel, i); const row = document.querySelectorAll(sel)[i]; if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' }); });
     }
     function talkViewHear(day) {
       const L = TALK_LESSONS[day.id], R = talkLessonRefs(day.id), b = L.basic;
       return `
         ${b ? `<div class="tl-basic"><div class="tl-basic-t">💡 기초 포인트 · ${escapeHtml(b.t)}</div><div class="tl-basic-b">${escapeHtml(b.b)}</div>
           ${(b.ex || []).length ? `<div class="tl-basic-ex">${b.ex.map(e => `<div class="tl-ex" onclick="talkPlay(${tref({ ja: e[0], tts: e[1] || e[0], lid: day.id, who: 'N' })})"><b>${escapeHtml(e[0])}</b>${e[1] ? `<span class="ph-kana">${escapeHtml(e[1])}</span>` : ''}<span class="tl-ex-ko">${escapeHtml(e[2])}</span></div>`).join('')}</div>` : ''}</div>` : ''}
-        <div class="tl-sec">🔊 듣게 될 말 <small>점원·직원이 나에게 하는 말 — 먼저 귀에 익혀요. 줄을 누르면 한 줄씩 들려요.</small></div>
-        <div class="tl-ctrl"><button class="btn btn-sm btn-soft" onclick="talkPlayList('hear')">▶ 전체 듣기</button><button class="btn btn-sm btn-plain" onclick="stopSpeech()">⏹</button>${talkHideSeg([['', '전부 보기'], ['ja', '일본어 가리기'], ['ko', '뜻 가리기']])}</div>
+        <div class="tl-sec">🔊 듣게 될 말 <small>점원·직원이 나에게 하는 말 — '일본어 가리기'로 소리만 듣고 뜻을 떠올려 보세요. 줄을 누르면 한 줄씩 들려요.</small></div>
+        <div class="tl-ctrl"><button class="btn btn-sm btn-soft" onclick="talkPlayList('hear')">▶ 전체 듣기</button><button class="btn btn-sm btn-plain" onclick="talkStopMarks()">⏹</button>${talkHideSeg([['', '전부 보기'], ['ja', '일본어 가리기'], ['ko', '뜻 가리기']])}</div>
         <div class="ph-list${talk.hide ? ' hide-' + talk.hide : ''}">${R.hear.map(r => talkRow(r)).join('')}</div>
         ${R.signs.length ? `<div class="tl-sec">🪧 눈으로 읽는 말 <small>간판·메뉴·안내판에서 보는 한자</small></div>
           <div class="sign-grid">${R.signs.map(r => `<button class="sign-chip" onclick="talkPlay(${tref(r)})"><b>${escapeHtml(r.ja)}</b><span class="ph-kana">${escapeHtml(r.kana)}</span><span>${escapeHtml(r.ko)}</span></button>`).join('')}</div>` : ''}
@@ -5338,8 +5449,8 @@
       const R = talkLessonRefs(day.id);
       return `
         <div class="tl-sec">🗣️ 내가 말할 표현 <small>들은 뒤 소리 내어 3번씩 따라 말해요. ↔는 바꿔 말하기.</small></div>
-        <div class="tl-tip">'일본어 가리기'를 켜면 한국어만 보고 일본어로 말하는 연습이 돼요. 말해 본 다음 그 줄을 눌러 확인!</div>
-        <div class="tl-ctrl"><button class="btn btn-sm btn-soft" onclick="talkPlayList('say')">▶ 전체 듣기</button><button class="btn btn-sm btn-plain" onclick="stopSpeech()">⏹</button>${talkHideSeg([['', '전부 보기'], ['ja', '일본어 가리기']])}</div>
+        <div class="tl-tip">'일본어 가리기'를 켜면 한국어만 보고 일본어로 말하는 연습이 돼요. 말해 본 다음 그 줄을 눌러 확인! 💬 메모에 왜 이 말투가 자연스러운지 적어 뒀어요.</div>
+        <div class="tl-ctrl"><button class="btn btn-sm btn-soft" onclick="talkPlayList('say')">▶ 전체 듣기</button><button class="btn btn-sm btn-plain" onclick="talkStopMarks()">⏹</button>${talkHideSeg([['', '전부 보기'], ['ja', '일본어 가리기']])}</div>
         <div class="tl-ctrl">${talkVoiceSeg()}</div>
         <div class="ph-list${talk.hide ? ' hide-' + talk.hide : ''}">${R.say.map(r => talkRow(r)).join('')}</div>
         ${talkNextBtn(day)}`;
@@ -5350,24 +5461,20 @@
       speakSeq(list.map(r => talkSeqItem(r, 900)), () => talkMark(sel, -1), i => talkMark(sel, i));
     }
     function talkViewDlg(day) {
-      const D = TALK_LESSONS[day.id].dlg, R = talkLessonRefs(day.id);
+      const R = talkLessonRefs(day.id), hide = talk.hide === 'ko' ? ' hide-ko' : '';
       return `
-        <div class="tl-scene"><div class="tl-scene-t">🎬 ${escapeHtml(D.title)}</div><div class="tl-scene-s">${escapeHtml(D.setting)}</div><div class="tl-scene-s">나 ↔ ${escapeHtml(D.other)}</div></div>
-        <div class="tl-ctrl">
-          <button class="btn btn-sm btn-soft" onclick="talkPlayDlg(false)">▶ 전체 듣기</button>
-          <button class="btn btn-sm btn-soft" onclick="talkPlayDlg(true)">🔁 따라 말하기</button>
-          <button class="btn btn-sm btn-plain" onclick="stopSpeech(); talkMark('#tl-body .dl-line', -1); talkMark('#tl-body .dl-line', -1, 'cue')">⏹</button>
-          ${talkHideSeg([['', '뜻 보기'], ['ko', '뜻 가리기']])}
-        </div>
-        <div class="tl-ctrl">${talkVoiceSeg()}</div>
-        <div class="tl-tip">🔁 <b>따라 말하기(섀도잉)</b>: 한 줄 들려준 뒤 그만큼 쉬어요. 그동안 소리 내어 똑같이 따라 하세요. 줄을 누르면 그 줄만 다시 들어요.</div>
-        <div class="dl-list${talk.hide === 'ko' ? ' hide-ko' : ''}">${R.lines.map(r => `<div class="dl-line who-${r.who}" onclick="talkPlay(${tref(r)})"><span class="dl-who">${r.who === 'A' ? '나' : escapeHtml(D.other)}</span><div class="dl-txt"><div class="dl-ja">${escapeHtml(r.ja)}</div><div class="dl-ko">${escapeHtml(r.ko)}</div><div class="dl-cue">🗣️ 따라 말해 보세요</div></div></div>`).join('')}</div>
+        <div class="tl-ctrl">${talkHideSeg([['', '뜻 보기'], ['ko', '뜻 가리기']])}${talkVoiceSeg()}</div>
+        <div class="tl-tip">🎧 대화 ${R.dlgs.length}개 — 먼저 ▶ 전체 듣기로 흐름을 잡고, 🔁 <b>따라 말하기(섀도잉)</b>로 한 줄씩 들은 뒤 쉬는 동안 소리 내어 똑같이 따라 하세요. 줄을 누르면 그 줄만 다시 들어요.</div>
+        ${R.dlgs.map((D, di) => `
+          <div class="tl-scene"><div class="tl-scene-t">🎬 대화 ${di + 1} · ${escapeHtml(D.title)}</div><div class="tl-scene-s">${escapeHtml(D.setting)}</div><div class="tl-scene-s">나 ↔ ${escapeHtml(D.other)}</div></div>
+          <div class="tl-ctrl"><button class="btn btn-sm btn-soft" onclick="talkPlayDlg(${di}, false)">▶ 전체 듣기</button><button class="btn btn-sm btn-soft" onclick="talkPlayDlg(${di}, true)">🔁 따라 말하기</button><button class="btn btn-sm btn-plain" onclick="talkStopMarks()">⏹</button></div>
+          <div class="dl-list dlg-${di}${hide}">${D.refs.map(r => `<div class="dl-line who-${r.who}" onclick="talkPlay(${tref(r)})"><span class="dl-who">${r.who === 'A' ? '나' : escapeHtml(D.other)}</span><div class="dl-txt"><div class="dl-ja">${escapeHtml(r.ja)}</div><div class="dl-ko">${escapeHtml(r.ko)}</div><div class="dl-cue">🗣️ 따라 말해 보세요</div></div></div>`).join('')}</div>`).join('<div style="height:16px;"></div>')}
         ${talkNextBtn(day)}`;
     }
-    function talkPlayDlg(shadow) {
-      const lines = talkLessonRefs(talk.id).lines, sel = '#tl-body .dl-line';
+    function talkPlayDlg(di, shadow) {
+      const D = talkLessonRefs(talk.id).dlgs[di], sel = `#tl-body .dlg-${di} .dl-line`;
       const items = [];
-      lines.forEach(r => { items.push(talkSeqItem(r, shadow ? 250 : 500)); if (shadow) items.push({ pause: Math.min(6500, 1300 + r.ja.length * 170) }); });
+      D.refs.forEach(r => { items.push(talkSeqItem(r, shadow ? 250 : 500)); if (shadow) items.push({ pause: Math.min(6500, 1300 + r.ja.length * 170) }); });
       speakSeq(items, () => { talkMark(sel, -1); talkMark(sel, -1, 'cue'); }, i => {
         const li = shadow ? Math.floor(i / 2) : i;
         talkMark(sel, li); talkMark(sel, shadow && i % 2 === 1 ? li : -1, 'cue');
@@ -5377,7 +5484,7 @@
     // --- 역할 연기: 상대 대사는 소리로, 내 차례에는 한국어 뜻만 → 말한 뒤 정답 보기 → ○△× 스스로 채점 (×는 ⭐ 복습으로) ---
     function talkRpLines(day) {
       const L = TALK_LESSONS[day.id];
-      if (!L.scenes) return [{ scene: L.dlg.title, setting: L.dlg.setting }].concat(talkLessonRefs(day.id).lines.map(r => ({ ...r, other: L.dlg.other })));
+      if (!L.scenes) return talkLessonRefs(day.id).dlgs.flatMap(D => [{ scene: D.title, setting: D.setting }].concat(D.refs));
       const out = [];
       L.scenes.forEach((sc, si) => {
         out.push({ scene: sc.title, setting: sc.setting });
@@ -5388,7 +5495,7 @@
     function talkViewRp(day) {
       const rp = talk.rp;
       if (!rp) {
-        return `<div class="tl-tip">${day.review ? '이번 주에 배운 표현으로 <b>여행 장면을 이어서</b> 연기해요.' : '모범 대화를 이번엔 <b>내가 직접</b> 말해요.'} 상대 대사는 소리로 나오고, 내 차례에는 <b>한국어 뜻만</b> 보여요.
+        return `<div class="tl-tip">${day.review ? '이번 주에 배운 표현으로 <b>여행 장면을 이어서</b> 연기해요.' : '오늘의 대화 2개를 이번엔 <b>내가 직접</b> 말해요.'} 상대 대사는 소리로 나오고, 내 차례에는 <b>한국어 뜻만</b> 보여요.
             일본어로 소리 내어 말한 다음 '정답 보기'로 확인하고 ○△×로 스스로 채점하세요. ×를 준 문장은 ⭐ 복습에 들어가요.</div>
           <div class="tl-ctrl">${talkVoiceSeg()}</div>
           <div class="rp-start"><button class="btn btn-primary" onclick="startTalkRp()">🎭 역할 연기 시작</button>${day.review ? `<button class="btn btn-plain" onclick="previewTalkRp()">🎧 먼저 전체 들어 보기</button>` : ''}</div>
@@ -5435,7 +5542,7 @@
       }
       rp.revealed = false; rp.hint = false;
       if (toPlay.length) rp.last = toPlay;
-      if (rp.pos >= lines.length && !rp.saved) { rp.saved = true; setStamp(`z:${talk.id}:${talk.step}`, 1); persist(); }
+      if (rp.pos >= lines.length && !rp.saved) { rp.saved = true; setTalkStepDone(1); }
       renderTalkLesson();
       if (toPlay.length) talkRpPlay(toPlay);
       const turn = document.querySelector('#tl-body .rp-turn, #tl-body .rp-done');
@@ -5469,14 +5576,34 @@
       speakSeq(said.map(r => talkSeqItem(r, 450)), () => talkMark('#rp-preview .dl-line', -1), i => talkMark('#rp-preview .dl-line', i));
     }
 
-    // --- 확인 퀴즈 (레슨 5문제 · 복습은 그 주 레슨 퀴즈 모두 · ⭐ 탭에서 틀린 문제만) ---
-    function talkLessonV(lid) { const L = TALK_LESSONS[lid]; return L && L.dlg ? L.dlg.v : 'F1'; }
-    function talkQuizRef(q) { return talkIndex().get(q.q) || { ja: q.q, lid: q.lid, who: 'B', v: talkLessonV(q.lid) }; }
+    // --- 퀴즈: 확인 퀴즈(레슨 10문제 · 복습은 그 주 전체) · 단어 퀴즈(뜻·일본어·읽기) · ⭐ 탭 틀린 문제 ---
+    function talkLessonV(lid) { const L = TALK_LESSONS[lid]; return L && L.dlgs && L.dlgs[0] ? L.dlgs[0].v : 'F1'; }
+    function talkQuizRef(q) { return q.ref || talkIndex().get(q.q) || { ja: q.q, lid: q.lid, who: 'B', v: talkLessonV(q.lid) }; }
     function startTalkQuiz(list, src) {
       talk.quiz = { list: shuffle(list).map(q => ({ ...q, opts: shuffle(q.o.map((t, k) => ({ t, ok: k === 0 }))) })), idx: 0, score: 0, picked: null, showQ: false, src, wrong: [] };
     }
     function talkQuizItems(day) {
       return talkReviewIds(day).concat(day.review ? [] : [day.id]).flatMap(lid => (TALK_LESSONS[lid].quiz || []).map((q, qi) => ({ ...q, lid, qi })));
+    }
+    // 단어 퀴즈: 못 외운 단어부터 n개 — 뜻 고르기(wm) · 일본어 고르기(wr) · 읽는 법(wk, 한자 단어만)
+    function talkWordQuiz(refs, n) {
+      const seen = new Set(), uniq = refs.filter(r => !seen.has(r.ja) && seen.add(r.ja));
+      const pool = shuffle(uniq).sort((a, b) => (talkWordKnown(a.ja) ? 1 : 0) - (talkWordKnown(b.ja) ? 1 : 0));
+      return pool.slice(0, n).map((r, i) => {
+        const others = shuffle(uniq.filter(x => x.ja !== r.ja && x.ko !== r.ko));
+        const pick = (f, cur) => { const out = []; for (const x of others) { const v = f(x); if (v && v !== cur && !out.includes(v)) out.push(v); if (out.length >= 3) break; } return out; };
+        let t = ['wm', 'wr', 'wk'][i % 3];
+        if (t === 'wk' && !(hasKanji(r.ja) && r.kana)) t = 'wm';
+        let o;
+        if (t === 'wm') o = [r.ko].concat(pick(x => x.ko, r.ko));
+        else if (t === 'wr') o = [r.ja].concat(pick(x => x.ja, r.ja));
+        else {
+          const out = shuffle(readingVariants(r.kana)).filter(k => k !== r.kana).slice(0, 3);
+          pick(x => (hasKanji(x.ja) ? x.kana : ''), r.kana).forEach(k => { if (out.length < 3 && !out.includes(k)) out.push(k); });
+          o = [r.kana].concat(out);
+        }
+        return { t, q: t === 'wr' ? r.ko : r.ja, o, d: `${r.ja}${r.kana ? ` (${r.kana})` : ''} = ${r.ko}${r.note ? ' · ' + r.note : ''}`, w: r.ja, ref: r };
+      });
     }
     function talkViewQuiz(day) {
       if (!talk.quiz || talk.quiz.src !== 'step') startTalkQuiz(talkQuizItems(day), 'step');
@@ -5485,21 +5612,27 @@
     function talkQuizAuto() {
       const Q = talk.quiz; if (!Q || Q.idx >= Q.list.length || Q.picked != null) return;
       const q = Q.list[Q.idx];
-      if (q.t === 'hear') speakSeq([talkSeqItem(talkQuizRef(q))]);
+      if (q.t === 'hear' || q.t === 'wm') speakSeq([talkSeqItem(talkQuizRef(q))]);
     }
     function talkQuizHtml() {
-      const Q = talk.quiz;
+      const Q = talk.quiz, words = Q.list.some(q => q.w);
       if (Q.idx >= Q.list.length) {
+        const nextBtn = Q.src === 'step' ? `<button class="btn btn-primary" onclick="switchTab(talk.from)">레슨 끝 ✓</button>`
+          : Q.src === 'vstep' ? `<button class="btn btn-primary" onclick="setTalkStep(talk.step + 1)">다음 단계 →</button>`
+          : Q.src === 'vocab' ? `<button class="btn btn-primary" onclick="talk.quiz=null; renderTalkVocab()">목록으로</button>` : '';
         return `<div class="rp-done"><div class="rp-done-t">✅ ${Q.score} / ${Q.list.length}</div>
-          <div class="tl-sub">${Q.wrong.length ? '틀린 표현은 ⭐ 복습에 넣어 두었어요.' : '전부 맞혔어요! 👏'}</div>
-          <div class="rp-btns">${Q.wrong.length ? `<button class="btn btn-plain" onclick="retryTalkQuiz()">틀린 문제 다시</button>` : ''}<button class="btn btn-plain" onclick="restartTalkQuiz()">처음부터</button>${Q.src === 'step' ? `<button class="btn btn-primary" onclick="switchTab(talk.from)">레슨 끝 ✓</button>` : ''}</div></div>`;
+          <div class="tl-sub">${Q.wrong.length ? (words ? '틀린 단어는 \'아직 못 외움\'으로 표시했어요 — 단어장에서 다시 볼 수 있어요.' : '틀린 표현은 ⭐ 복습에 넣어 두었어요.') : '전부 맞혔어요! 👏'}</div>
+          <div class="rp-btns">${Q.wrong.length ? `<button class="btn btn-plain" onclick="retryTalkQuiz()">틀린 문제 다시</button>` : ''}<button class="btn btn-plain" onclick="restartTalkQuiz()">처음부터</button>${nextBtn}</div></div>`;
       }
       const q = Q.list[Q.idx], answered = Q.picked != null;
-      const kind = { hear: '🔊 듣고 고르기', say: '💬 이럴 땐 뭐라고?', read: '🪧 읽고 고르기' }[q.t] || '';
+      const kind = { hear: '🔊 듣고 고르기', say: '💬 이럴 땐 뭐라고?', read: '🪧 읽고 고르기', wm: '📒 뜻 고르기', wr: '📒 일본어로 뭐라고?', wk: '📒 읽는 법' }[q.t] || '';
       let qhtml;
       if (q.t === 'hear') {
         const n = tref(talkQuizRef(q));
         qhtml = `<div class="tq-hear"><button class="btn btn-soft" onclick="talkPlay(${n})">🔊 다시 듣기</button>${Q.showQ || answered ? `<div class="tq-q">${escapeHtml(q.q)}</div>` : `<button class="btn btn-sm btn-plain" onclick="talk.quiz.showQ=true; talkRerender()">글자 보기</button>`}</div>`;
+      } else if (q.t === 'wm' || q.t === 'wk') {
+        const n = tref(talkQuizRef(q));
+        qhtml = `<div class="tq-word">${escapeHtml(q.q)}</div>${q.t === 'wm' || answered ? `<div style="text-align:center; margin:-4px 0 12px;"><button class="btn btn-sm btn-soft" onclick="talkPlay(${n})">🔊 듣기</button></div>` : ''}`;
       } else if (q.t === 'read') qhtml = `<div class="tq-sign">${escapeHtml(q.q)}</div>`;
       else qhtml = `<div class="tq-q">${escapeHtml(q.q)}</div>`;
       const opts = q.opts.map((o, k) => {
@@ -5519,17 +5652,21 @@
       Q.picked = k;
       const ok = q.opts[k].ok;
       if (ok) Q.score++; else Q.wrong.push(q);
-      if (q.lid != null && q.qi != null) setStamp(`z:q:${q.lid}:${q.qi}`, ok ? 'o' : 'x');
-      const star = !ok && talkStarTarget(q);
-      if (star) setStamp('z:s:' + star, 1);
+      if (q.w) setStamp('z:w:' + q.w, ok ? 1 : 0);
+      else {
+        if (q.lid != null && q.qi != null) setStamp(`z:q:${q.lid}:${q.qi}`, ok ? 'o' : 'x');
+        const star = !ok && talkStarTarget(q);
+        if (star) setStamp('z:s:' + star, 1);
+      }
       persist();
       talkRerender();
-      if (q.t === 'say') speakSeq([talkSeqItem(talkIndex().get(q.o[0]) || { ja: q.o[0], lid: q.lid, who: 'A' })]);
+      if (q.w) speakSeq([talkSeqItem(q.ref)]);
+      else if (q.t === 'say') speakSeq([talkSeqItem(talkIndex().get(q.o[0]) || { ja: q.o[0], lid: q.lid, who: 'A' })]);
     }
     function nextTalkQuiz() {
       const Q = talk.quiz;
       Q.idx++; Q.picked = null; Q.showQ = false;
-      if (Q.idx >= Q.list.length && Q.src === 'step') { setStamp(`z:${talk.id}:${talk.step}`, `${Q.score}/${Q.list.length}`); persist(); }
+      if (Q.idx >= Q.list.length && (Q.src === 'step' || Q.src === 'vstep')) setTalkStepDone(`${Q.score}/${Q.list.length}`);
       stopSpeech();
       talkRerender();
       talkQuizAuto();
@@ -5537,20 +5674,34 @@
     function retryTalkQuiz() { const Q = talk.quiz; startTalkQuiz(Q.wrong.map(({ opts, ...q }) => q), Q.src); talkRerender(); talkQuizAuto(); }
     function restartTalkQuiz() { const Q = talk.quiz; startTalkQuiz(Q.list.map(({ opts, ...q }) => q), Q.src); talkRerender(); talkQuizAuto(); }
 
-    // --- 말하기 카드: 한국어 보고 일본어로 말하기 (복습 날 · ⭐ 별표 표현) ---
-    function startTalkCards(list, src) { talk.cards = { list: shuffle(list), idx: 0, shown: false, ok: 0, again: [], src }; }
+    // --- 카드: 한국어 → 일본어로 말하기(복습·⭐) · 단어 → 뜻 떠올리기(단어장) ---
+    function startTalkCards(list, src) {
+      talk.cards = { list: shuffle(list), idx: 0, shown: false, ok: 0, again: [], src, dir: ['vstep', 'vocab'].includes(src) ? 'ja2ko' : 'ko2ja' };
+    }
     function talkViewCards(day) {
       if (!talk.cards || talk.cards.src !== 'step') startTalkCards(talkReviewIds(day).flatMap(lid => talkLessonRefs(lid).say), 'step');
       return `<div class="tl-tip">🗣️ 이번 주 '말할 표현'을 한국어만 보고 일본어로 말해 봐요. 말한 다음 '정답 보기' → ○ 말했어요 / △ 다시 (△는 ⭐ 복습으로).</div>${talkCardsHtml()}`;
     }
     function talkCardsHtml() {
-      const C = talk.cards, star = C.src === 'star';
+      const C = talk.cards, star = C.src === 'star', word = C.dir === 'ja2ko';
       if (C.idx >= C.list.length) {
-        return `<div class="rp-done"><div class="rp-done-t">🗣️ ${C.list.length}장 끝!</div><div>○ ${C.ok} · △ ${C.again.length}</div>
-          <div class="tl-sub">${C.again.length ? (star ? '△ 표현은 별표가 그대로 남아 있어요.' : '△ 표현은 ⭐ 복습에 넣었어요.') : '모두 말했어요! 👏'}</div>
-          <div class="rp-btns">${C.again.length ? `<button class="btn btn-plain" onclick="startTalkCards(talk.cards.again, talk.cards.src); talkRerender()">△만 다시</button>` : ''}${C.src === 'step' ? `<button class="btn btn-primary" onclick="setTalkStep(talk.step + 1)">다음 단계 →</button>` : `<button class="btn btn-primary" onclick="talk.cards=null; renderTalkStar()">목록으로</button>`}</div></div>`;
+        const nextBtn = C.src === 'step' ? `<button class="btn btn-primary" onclick="setTalkStep(talk.step + 1)">다음 단계 →</button>`
+          : C.src === 'vstep' ? `<button class="btn btn-primary" onclick="startTalkQuiz(talkWordQuiz(talkDayWordRefs(), talkDay(talk.id).review ? 30 : 15), 'vstep'); renderTalkLesson(); talkQuizAuto()">📝 단어 퀴즈로</button>`
+          : C.src === 'vocab' ? `<button class="btn btn-primary" onclick="talk.cards=null; renderTalkVocab()">목록으로</button>`
+          : `<button class="btn btn-primary" onclick="talk.cards=null; renderTalkStar()">목록으로</button>`;
+        return `<div class="rp-done"><div class="rp-done-t">${word ? '📒' : '🗣️'} ${C.list.length}장 끝!</div><div>○ ${C.ok} · △ ${C.again.length}</div>
+          <div class="tl-sub">${C.again.length ? (word ? '△ 단어는 \'아직 못 외움\'으로 표시했어요.' : star ? '△ 표현은 별표가 그대로 남아 있어요.' : '△ 표현은 ⭐ 복습에 넣었어요.') : '모두 맞혔어요! 👏'}</div>
+          <div class="rp-btns">${C.again.length ? `<button class="btn btn-plain" onclick="startTalkCards(talk.cards.again, talk.cards.src); talkRerender()">△만 다시</button>` : ''}${nextBtn}</div></div>`;
       }
       const r = C.list[C.idx], n = tref(r);
+      if (word) {
+        return `<div class="tc-card"><div class="tq-top"><span class="tq-kind">📒 단어 → 읽는 법·뜻 떠올리기</span><span class="tq-prog">${C.idx + 1} / ${C.list.length}</span></div>
+          <div class="tq-word">${escapeHtml(r.ja)}</div>
+          ${C.shown ? `<div class="tc-ans" onclick="talkPlay(${n})">${r.kana ? `<div class="ph-kana" style="font-size:0.95rem;">${escapeHtml(r.kana)}</div>` : ''}<div class="tc-ko">${escapeHtml(r.ko)} 🔊</div>${r.note ? `<div class="ph-note">💬 ${escapeHtml(r.note)}</div>` : ''}</div>
+            <div class="rp-rate two"><button class="r-o" onclick="rateTalkCard(true)">○ 외웠어요</button><button class="r-t" onclick="rateTalkCard(false)">△ 아직</button></div>`
+          : `<div class="tl-sub">읽는 법과 뜻을 떠올린 다음 눌러 확인하세요</div><button class="btn btn-primary" onclick="showTalkCard()">정답 보기</button>`}
+          </div>`;
+      }
       return `<div class="tc-card"><div class="tq-top"><span class="tq-kind">🗣️ 한국어 → 일본어로 말하기</span><span class="tq-prog">${C.idx + 1} / ${C.list.length}</span></div>
         <div class="tc-ko">${escapeHtml(r.ko || '(뜻 없음)')}</div>${r.note ? `<div class="ph-note">💬 ${escapeHtml(r.note)}</div>` : ''}
         ${C.shown ? `<div class="tc-ja" onclick="talkPlay(${n})">${escapeHtml(r.ja)} 🔊</div>${r.kana ? `<div class="ph-kana">${escapeHtml(r.kana)}</div>` : ''}
@@ -5561,13 +5712,65 @@
     function showTalkCard() { const C = talk.cards; C.shown = true; talkRerender(); speakSeq([talkSeqItem(C.list[C.idx])]); }
     function rateTalkCard(ok) {
       const C = talk.cards, r = C.list[C.idx];
-      if (ok) { C.ok++; if (C.src === 'star') setStamp('z:s:' + r.ja, 0); }
-      else { C.again.push(r); setStamp('z:s:' + r.ja, 1); }
+      if (C.dir === 'ja2ko') setStamp('z:w:' + r.ja, ok ? 1 : 0);
+      else if (ok) { if (C.src === 'star') setStamp('z:s:' + r.ja, 0); }
+      else setStamp('z:s:' + r.ja, 1);
+      if (ok) C.ok++; else C.again.push(r);
       C.idx++; C.shown = false;
-      if (C.idx >= C.list.length && C.src === 'step') setStamp(`z:${talk.id}:${talk.step}`, 1);
+      if (C.idx >= C.list.length && C.src === 'step') setStamp(`z:${talk.id}:${talkStepKey(talk.id, talk.step)}`, 1);
       persist();
       stopSpeech();
       talkRerender();
+    }
+
+    // --- 📒 여행 단어장 ---
+    function renderTalkVocab() {
+      talkRefs = [];
+      const el = document.getElementById('tvocab-view');
+      const back = `<button class="tl-backlink" onclick="stopSpeech(); talk.cards=null; talk.quiz=null; renderTalkVocab()">‹ ${talk.vcat ? '단어 목록' : '단어장'}</button>`;
+      if (talk.cards && talk.cards.src === 'vocab') { el.innerHTML = back + talkCardsHtml(); return; }
+      if (talk.quiz && talk.quiz.src === 'vocab') { el.innerHTML = back + talkQuizHtml(); return; }
+      if (talk.vcat) {
+        const c = talkVocabCat(talk.vcat), refs = talkCatWords(c), known = refs.filter(r => talkWordKnown(r.ja)).length, les = talkCatLesson(c.id);
+        const notyet = refs.filter(r => !talkWordKnown(r.ja));
+        el.innerHTML = `<button class="tl-backlink" onclick="talkStopMarks(); talk.vcat=null; talk.hide=''; renderTalkVocab()">‹ 단어장</button>
+          <div class="tl-scene"><div class="tl-scene-t">${c.icon} ${escapeHtml(c.name)}</div><div class="tl-scene-s">📍 ${escapeHtml(c.where)}</div>
+            <div class="tl-scene-s">${refs.length}개 · 외움 ${known}${les ? ` · ${talkNo(les)} ${md(les.d)} 레슨에서 배워요` : ''}</div></div>
+          <div class="tl-ctrl"><button class="btn btn-sm btn-soft" onclick="talkPlayWords('#tvocab-view', talkCatWords(talkVocabCat(talk.vcat)))">▶ 전체 듣기</button><button class="btn btn-sm btn-plain" onclick="talkStopMarks()">⏹</button>${talkHideSeg([['', '전부 보기'], ['ja', '일본어 가리기'], ['ko', '뜻 가리기']])}</div>
+          <div class="tv-actions">
+            <button class="btn btn-plain" onclick="startTalkCards(${known && notyet.length ? 'talkCatWords(talkVocabCat(talk.vcat)).filter(r => !talkWordKnown(r.ja))' : 'talkCatWords(talkVocabCat(talk.vcat))'}, 'vocab'); renderTalkVocab(); window.scrollTo(0, 0)">🃏 카드${known && notyet.length ? ` (못 외운 ${notyet.length})` : ''}</button>
+            <button class="btn btn-primary" onclick="startTalkQuiz(talkWordQuiz(talkCatWords(talkVocabCat(talk.vcat)), 10), 'vocab'); renderTalkVocab(); window.scrollTo(0, 0); talkQuizAuto()">📝 퀴즈 10문제</button>
+          </div>
+          <div class="ph-list${talk.hide ? ' hide-' + talk.hide : ''}">${refs.map(r => talkRow(r)).join('')}</div>`;
+        return;
+      }
+      const all = talkAllWords(), known = all.filter(r => talkWordKnown(r.ja)).length;
+      el.innerHTML = `
+        <div class="tl-tip">📒 <b>후쿠오카 일정에서 실제로 마주칠 단어</b>만 모았어요 — 이치란 주문표, 야타이·이자카야 메뉴, 정식집 반찬, 샤브샤브·모츠나베, 시장 생선, 지하철역, 면세·약국, 목욕탕까지. 총 ${all.length}개 · 외움 ${known}개 · 레슨 날짜 순서예요.</div>
+        <input class="tb-search" type="search" placeholder="🔍 한국어·일본어로 찾기" value="${escapeHtml(talk.vq)}" oninput="talk.vq=this.value; renderTalkVocabList()">
+        <div id="tvocab-list"></div>`;
+      renderTalkVocabList();
+    }
+    function renderTalkVocabList() {
+      talkRefs = [];
+      const box = document.getElementById('tvocab-list'); if (!box) return;
+      const cats = talkVocabCats(), q = talk.vq.trim().toLowerCase();
+      if (q) {
+        const rows = talkAllWords().filter(r => [r.ja, r.kana, r.ko, r.note].some(x => String(x || '').toLowerCase().includes(q)));
+        box.innerHTML = rows.length ? `<div class="ph-list">${rows.map(r => talkRow(r)).join('')}</div>` : '<div class="talk-empty">찾는 단어가 없어요.</div>';
+        return;
+      }
+      const notyet = talkAllWords().filter(r => stampV('z:w:' + r.ja) === 0);
+      box.innerHTML = `
+        ${notyet.length ? `<button class="quick-link" style="width:100%; margin-bottom:10px;" onclick="startTalkCards(talkAllWords().filter(r => stampV('z:w:' + r.ja) === 0), 'vocab'); renderTalkVocab()">🔁 아직 못 외운 단어 카드<small>${notyet.length}개 · 카드 △·퀴즈 오답</small></button>` : ''}
+        <div class="vc-grid">${cats.map(c => {
+          const refs = talkCatWords(c), k = refs.filter(r => talkWordKnown(r.ja)).length, les = talkCatLesson(c.id);
+          return `<button class="vc-card" onclick="talk.vcat='${c.id}'; talk.hide=''; renderTalkVocab(); window.scrollTo(0, 0)">
+            <span class="vc-top"><span class="vc-icon">${c.icon}</span>${les ? `<span class="tp-no${les.review ? ' rv' : ''}">${talkNo(les)} ${md(les.d)}</span>` : ''}</span>
+            <span class="vc-name">${escapeHtml(c.name)}</span>
+            <span class="vc-count">${k} / ${refs.length}</span>
+            <span class="vc-bar"><span style="width:${Math.round(k / refs.length * 100)}%"></span></span></button>`;
+        }).join('')}</div>`;
     }
 
     // --- ⭐ 복습 ---
@@ -5594,7 +5797,7 @@
           <button class="quick-link" ${stars.some(r => r.ko) ? '' : 'disabled'} onclick="startTalkCards(talkStarList().filter(r => r.ko), 'star'); renderTalkStar()">🗣️ 별표 카드 연습<small>${stars.length}개 · 한국어 보고 말하기</small></button>
           <button class="quick-link" ${wrong.length ? '' : 'disabled'} onclick="startTalkQuiz(talkWrongList(), 'wrong'); renderTalkStar(); talkQuizAuto()">✅ 틀린 퀴즈 다시<small>${wrong.length}문제 · 맞히면 빠져요</small></button>
         </div>
-        <div class="tl-sec">⭐ 별표한 표현 <small>☆를 누르면 빠져요 · 역할 연기 ×, 퀴즈 오답, 말하기 카드 △는 자동으로 들어와요</small></div>
+        <div class="tl-sec">⭐ 별표한 표현 <small>☆를 누르면 빠져요 · 역할 연기 ×, 퀴즈 오답, 말하기 카드 △는 자동으로 들어와요 · 단어는 📒 단어장의 '못 외운 단어'에 모여요</small></div>
         ${stars.length ? `<div class="ph-list">${stars.map(r => talkRow(r)).join('')}</div>` : '<div class="talk-empty">아직 별표한 표현이 없어요.<br>레슨에서 ☆를 누르거나, 역할 연기에서 ×를 주면 여기에 모여요.</div>'}`;
     }
 
@@ -5620,7 +5823,7 @@
         const hit = r => [r.ja, r.kana, r.ko].some(x => String(x || '').toLowerCase().includes(q));
         const rows = [];
         lessons.forEach(d => { const R = talkLessonRefs(d.id); R.say.concat(R.hear).forEach(r => { if (hit(r) || (r.swaps || []).some(hit)) rows.push(r); }); });
-        box.innerHTML = head + (rows.length ? `<div class="ph-list">${rows.map(r => talkRow(r, { big: true })).join('')}</div>` : '<div class="talk-empty">찾는 표현이 없어요.</div>');
+        box.innerHTML = head + (rows.length ? `<div class="ph-list">${rows.map(r => talkRow(r, { big: true })).join('')}</div>` : '<div class="talk-empty">찾는 표현이 없어요. 단어는 📒 단어장에서 찾아보세요.</div>');
         return;
       }
       box.innerHTML = head + (lessons.length ? lessons.map(d => {
@@ -5651,6 +5854,7 @@
         talk: '오늘의 회화',
         tplan: '회화 일정',
         tlesson: '회화 레슨',
+        tvocab: '여행 단어장',
         tbook: '여행 회화집',
         tstar: '회화 복습',
         today: '오늘의 학습',
@@ -5668,6 +5872,7 @@
       if (tab === 'talk') renderTalkToday();
       if (tab === 'tplan') renderTalkPlan();
       if (tab === 'tlesson') renderTalkLesson();
+      if (tab === 'tvocab') renderTalkVocab();
       if (tab === 'tbook') renderTalkBook();
       if (tab === 'tstar') renderTalkStar();
       if (tab === 'today') renderToday();
@@ -5704,6 +5909,7 @@
     syncGrefModeButtons();
     renderVocab();
     renderToday();
+    talkMigrateStamps();
     switchTab('home');   // 처음 열면 코스 고르기 화면 (N2 오늘 화면은 미리 계산해 둠)
     // 날짜가 바뀐 뒤 처음 열면 DAY 선택을 오늘 진도(아직 안 끝난 가장 앞 DAY)로 맞춤 — 문법·독해·청해 탭을 바로 눌러도 어제 DAY가 나오지 않게
     try {
