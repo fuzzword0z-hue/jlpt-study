@@ -1154,6 +1154,7 @@
   <script src="scene-dialog-data.js"></script>
   <script src="audio/clips.js"></script>
   <script src="talk-data.js"></script>
+  <script src="talk-data-2.js"></script>
   <script src="talk-vocab.js"></script>
   <script src="talk-listen-data.js"></script>
   <script src="audio/talk-clips.js"></script>
@@ -5610,7 +5611,11 @@
       talk.quiz = { list: shuffle(list).map(q => ({ ...q, opts: shuffle(q.o.map((t, k) => ({ t, ok: k === 0 }))) })), idx: 0, score: 0, picked: null, showQ: false, src, wrong: [] };
     }
     function talkQuizItems(day) {
-      return talkReviewIds(day).concat(day.review ? [] : [day.id]).flatMap(lid => (TALK_LESSONS[lid].quiz || []).map((q, qi) => ({ ...q, lid, qi })));
+      const all = talkReviewIds(day).concat(day.review ? [] : [day.id]).flatMap(lid => (TALK_LESSONS[lid].quiz || []).map((q, qi) => ({ ...q, lid, qi })));
+      if (all.length <= 60) return all;
+      // 총정리처럼 많을 때는 60문제만 — 지난번에 틀린 문제부터
+      const wrong = q => stampV(`z:q:${q.lid}:${q.qi}`) === 'x' ? 0 : 1;
+      return shuffle(all).sort((a, b) => wrong(a) - wrong(b)).slice(0, 60);
     }
     // 단어 퀴즈: 못 외운 단어부터 n개 — 뜻 고르기(wm) · 일본어 고르기(wr) · 읽는 법(wk, 한자 단어만)
     function talkWordQuiz(refs, n) {
