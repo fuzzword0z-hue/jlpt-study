@@ -5492,11 +5492,12 @@
         <div class="tl-ctrl">${talkHideSeg([['', '뜻 보기'], ['ko', '뜻 가리기']])}${talkVoiceSeg()}</div>
         <div class="tl-tip">🎧 대화 ${R.dlgs.length}개 — 먼저 ▶ 전체 듣기로 흐름을 잡고, 🔁 <b>따라 말하기(섀도잉)</b>로 한 줄씩 들은 뒤 쉬는 동안 소리 내어 똑같이 따라 하세요. 줄을 누르면 그 줄만 다시 들어요.</div>
         ${R.dlgs.map((D, di) => `
-          <div class="tl-scene"><div class="tl-scene-t">🎬 대화 ${di + 1} · ${escapeHtml(D.title)}</div><div class="tl-scene-s">${escapeHtml(D.setting)}</div><div class="tl-scene-s">나 ↔ ${escapeHtml(D.other)}</div></div>
+          <div class="tl-scene"><div class="tl-scene-t">🎬 대화 ${di + 1} · ${escapeHtml(D.title)}</div><div class="tl-scene-s">${escapeHtml(D.setting)}</div><div class="tl-scene-s">나 ↔ ${escapeHtml(D.other)}${talkDlgSecs(talk.id, 'd' + di) ? ` · 약 ${talkDlgSecs(talk.id, 'd' + di)}초` : ''}</div></div>
           <div class="tl-ctrl"><button class="btn btn-sm btn-soft" onclick="talkPlayDlg(${di}, false)">▶ 전체 듣기</button><button class="btn btn-sm btn-soft" onclick="talkPlayDlg(${di}, true)">🔁 따라 말하기</button><button class="btn btn-sm btn-plain" onclick="talkStopMarks()">⏹</button></div>
           <div class="dl-list dlg-${di}${hide}">${D.refs.map(r => `<div class="dl-line who-${r.who}" onclick="talkPlay(${tref(r)})"><span class="dl-who">${r.who === 'A' ? '나' : escapeHtml(D.other)}</span><div class="dl-txt"><div class="dl-ja">${escapeHtml(r.ja)}</div><div class="dl-ko">${escapeHtml(r.ko)}</div><div class="dl-cue">🗣️ 따라 말해 보세요</div></div></div>`).join('')}</div>`).join('<div style="height:16px;"></div>')}
         ${talkNextBtn(day)}`;
     }
+    function talkDlgSecs(lid, k) { return typeof TALK_CLIP_SECS !== 'undefined' && TALK_CLIP_SECS[`${lid}:${k}`] || 0; }
     function talkPlayDlg(di, shadow) {
       const D = talkLessonRefs(talk.id).dlgs[di], sel = `#tl-body .dlg-${di} .dl-line`;
       const items = [];
