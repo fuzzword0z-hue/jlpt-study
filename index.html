@@ -774,6 +774,19 @@
     .tl-steps { gap: 3px; }
     .tl-step { padding: 6px 1px; }
     .tv-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+    /* 단어 50개씩 쪽 — 옆으로 밀어 넘김 (스크롤 스냅) */
+    .wp-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+    .wp-nav { flex: 0 0 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-bg); color: var(--primary); font-size: 1.1rem; font-weight: 800; cursor: pointer; }
+    .wp-tabs { flex: 1; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    .wp-tabs::-webkit-scrollbar { display: none; }
+    .wp-tab { flex: 1 0 auto; min-width: 64px; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-2); font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+    .wp-tab.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .wp-track { display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+    .wp-track::-webkit-scrollbar { display: none; }
+    .wp-page { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+    .wp-page > .tl-sec:first-child { margin-top: 0; }
+    .wp-hint { text-align: center; font-size: 0.72rem; color: var(--text-muted); margin-top: 8px; }
+    .vc-card.today { border-color: var(--talk); box-shadow: 0 0 0 1px var(--talk) inset; }
     .ph-known { display: inline-block; margin-left: 6px; font-size: 0.66rem; font-weight: 700; color: var(--green-text); background: var(--green-bg-2); border-radius: 8px; padding: 1px 6px; vertical-align: 2px; }
     .ph-row.known { border-left: 3px solid var(--accent-green); }
     .tq-word { font-size: 2rem; font-weight: 900; text-align: center; color: var(--heading); padding: 14px 8px 10px; overflow-wrap: anywhere; line-height: 1.35; }
@@ -5137,7 +5150,7 @@
       { k: 'vocab', icon: '📒', name: '단어', min: 30 }, { k: 'cards', icon: '🗣️', name: '말하기', min: 30 },
       { k: 'rp', icon: '🎭', name: '롤플레이', min: 30 }, { k: 'quiz', icon: '✅', name: '퀴즈', min: 30 }
     ];
-    const talk = { id: null, step: 0, from: 'talk', hide: '', quiz: null, rp: null, cards: null, book: 'all', q: '', vcat: null, vq: '', vkind: 'trip' };
+    const talk = { id: null, step: 0, from: 'talk', hide: '', quiz: null, rp: null, cards: null, book: 'all', q: '', vday: null, vq: '', vkind: 'trip', wp: {} };
     function talkNq(day) { return day.review ? 30 : 20; }   // 단어 퀴즈 문제 수
     let talkRefs = [];   // 화면에 그린 표현 목록 (버튼은 번호로 가리킴 — 따옴표가 든 일본어를 onclick에 직접 넣지 않으려고)
     function talkDay(id) { return TALK_PLAN.days.find(d => d.id === id); }
@@ -5207,8 +5220,9 @@
     // --- 단어장 (talk-vocab.js) ---
     function talkVocabCat(id) { return (typeof TALK_VOCAB !== 'undefined' ? TALK_VOCAB : []).find(c => c.id === id); }
     function talkWordRef(w, cat, basic) { return { ja: w[0], kana: w[1], ko: w[2], note: w[3], who: 'N', tts: w[1] || w[0], lid: 'v', key: null, word: true, basic: !!basic, cat: cat.id }; }
-    // basic = true → N5~N4 '기본 단어', 아니면 그날 외울 '여행 단어'
-    function talkCatWords(cat, basic) { return ((basic ? cat.basic : cat.words) || []).map(w => talkWordRef(w, cat, basic)); }
+    // 여행 단어 (N3 이상 · 레슨 날짜별) / 기초 단어 (N5~N4 · 날짜 없이 한 목록 TALK_BASIC)
+    function talkCatWords(cat) { return (cat.words || []).map(w => talkWordRef(w, cat)); }
+    function talkBasicWords() { return (typeof TALK_BASIC !== 'undefined' ? TALK_BASIC : []).map(w => talkWordRef(w, { id: 'basic' }, true)); }
     function talkCatLesson(catId) { return TALK_PLAN.days.find(d => (d.vocab || []).includes(catId)); }
     function talkVocabCats() {   // 레슨 날짜 순서
       const order = c => { const d = talkCatLesson(c.id); return d ? d.d : '9999'; };
@@ -5218,9 +5232,83 @@
       const ids = day.review ? talkReviewIds(day).flatMap(lid => (talkDay(lid) || {}).vocab || []) : (day.vocab || []);
       return [...new Set(ids)].map(talkVocabCat).filter(Boolean);
     }
-    function talkDayWordRefs(basic) { const seen = new Set(); return talkDayCats(talkDay(talk.id)).flatMap(c => talkCatWords(c, basic)).filter(r => !seen.has(r.ja) && seen.add(r.ja)); }
+    // 날짜별 단어장: 그날(복습 날은 그 주) 카테고리의 여행 단어
+    function talkBookWords(day) { const seen = new Set(); return talkDayCats(day).flatMap(c => talkCatWords(c)).filter(r => !seen.has(r.ja) && seen.add(r.ja)); }
+    const TALK_DAY_MAX = 100;   // 하루에 보는 단어는 100개까지
+    // 레슨 단어 단계: 평일은 그날 단어 전부, 복습 날은 그 주 단어 중 못 외운 단어부터 100개 (✗·△ → 아직 안 본 단어 → 외운 단어, 레슨 순서 유지)
+    function talkDayWordRefs() {
+      const day = talkDay(talk.id), all = talkBookWords(day);
+      if (!day.review || all.length <= TALK_DAY_MAX) return all;
+      const rank = r => { const v = stampV('z:w:' + r.ja); return v === 0 ? 0 : v === 1 ? 2 : 1; };
+      const pick = new Set(all.map((r, i) => [rank(r), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, TALK_DAY_MAX).map(x => x[1]));
+      return all.filter((r, i) => pick.has(i));
+    }
     function talkWordKnown(ja) { return stampV('z:w:' + ja) === 1; }
-    function talkAllWords(basic) { const seen = new Set(); return talkVocabCats().flatMap(c => talkCatWords(c, basic)).filter(r => !seen.has(r.ja) && seen.add(r.ja)); }
+    function talkAllWords(basic) { if (basic) return talkBasicWords(); const seen = new Set(); return talkVocabCats().flatMap(c => talkCatWords(c)).filter(r => !seen.has(r.ja) && seen.add(r.ja)); }
+    // --- 단어 목록 50개씩 쪽 나누기: 옆으로 밀거나 ‹ › 로 넘김 (쪽 위치는 talk.wp에 기억해 다시 그려도 그대로) ---
+    const TALK_WP = 50;
+    // pageHtml(쪽의 단어들) → 그 쪽의 HTML
+    function talkPagerHtml(key, refs, pageHtml) {
+      const pages = []; for (let i = 0; i < refs.length; i += TALK_WP) pages.push(refs.slice(i, i + TALK_WP));
+      if (pages.length <= 1) return pageHtml(refs);
+      const cur = Math.min(talk.wp[key] || 0, pages.length - 1);
+      return `<div class="wp" data-wp="${escapeHtml(key)}">
+          <div class="wp-bar"><button class="wp-nav" onclick="talkPagerGo(this, -1)" aria-label="앞 50개">‹</button>
+            <div class="wp-tabs">${pages.map((p, i) => `<button class="wp-tab${i === cur ? ' on' : ''}" onclick="talkPagerGo(this, ${i}, true)">${i * TALK_WP + 1}–${i * TALK_WP + p.length}</button>`).join('')}</div>
+            <button class="wp-nav" onclick="talkPagerGo(this, 1)" aria-label="다음 50개">›</button></div>
+          <div class="wp-track" onscroll="talkPagerScroll(this)">${pages.map(p => `<div class="wp-page">${pageHtml(p)}</div>`).join('')}</div>
+          <div class="wp-hint">← 옆으로 밀어서 다음 50개 →</div>
+        </div>`;
+    }
+    // 단어 줄들 — withCats면 카테고리가 바뀔 때(그리고 쪽 맨 위에) 카테고리 제목
+    function talkWordListHtml(refs, withCats) {
+      const hide = talk.hide ? ' hide-' + talk.hide : '';
+      let html = '';
+      for (let i = 0; i < refs.length;) {
+        let j = i; while (j < refs.length && refs[j].cat === refs[i].cat) j++;
+        const c = withCats && talkVocabCat(refs[i].cat);
+        if (c) html += `<div class="tl-sec">${c.icon} ${escapeHtml(c.name)} <small>📍 ${escapeHtml(c.where)}</small></div>`;
+        html += `<div class="ph-list${hide}">${refs.slice(i, j).map(r => talkRow(r)).join('')}</div>`;
+        i = j;
+      }
+      return html;
+    }
+    function talkPagerIdx(tr) { return tr.clientWidth ? Math.round(tr.scrollLeft / tr.clientWidth) : 0; }
+    function talkPagerSync(tr) {
+      const box = tr.closest('.wp'), i = talkPagerIdx(tr), pg = tr.children[i];
+      if (!box || !tr.clientWidth) return;
+      talk.wp[box.dataset.wp] = i;
+      box.querySelectorAll('.wp-tab').forEach((b, k) => b.classList.toggle('on', k === i));
+      const tabs = box.querySelector('.wp-tabs'), on = tabs && tabs.children[i];   // 쪽 번호 줄에서도 지금 쪽이 보이게
+      if (on && (on.offsetLeft < tabs.scrollLeft || on.offsetLeft + on.offsetWidth > tabs.scrollLeft + tabs.clientWidth)) tabs.scrollLeft = on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2;
+      if (pg) { tr.style.height = pg.offsetHeight + 'px'; tr.scrollTop = 0; }
+    }
+    function talkPagerScroll(tr) { clearTimeout(tr._wpT); tr._wpT = setTimeout(() => talkPagerSync(tr), 90); }
+    function talkPagerGo(btn, n, abs) {
+      const box = btn.closest('.wp'), tr = box.querySelector('.wp-track');
+      const i = Math.max(0, Math.min(tr.children.length - 1, abs ? n : talkPagerIdx(tr) + n));
+      tr.scrollTo({ left: i * tr.clientWidth, behavior: 'smooth' });
+      if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start' });
+    }
+    // 그린 뒤에 기억한 쪽으로 (애니메이션 없이)
+    function talkPagerInit() {
+      document.querySelectorAll('.wp-track').forEach(tr => {
+        if (!tr.clientWidth) return;
+        const i = Math.min(talk.wp[tr.closest('.wp').dataset.wp] || 0, tr.children.length - 1);
+        tr.scrollLeft = i * tr.clientWidth; talkPagerSync(tr);
+      });
+    }
+    window.addEventListener('resize', () => { clearTimeout(talkPagerInit._t); talkPagerInit._t = setTimeout(talkPagerInit, 150); });
+    // 전체 듣기 중 다른 쪽의 줄이면 그 쪽으로 넘긴 뒤 보이게
+    function talkRevealRow(row) {
+      const tr = row.closest('.wp-track');
+      if (tr && tr.clientWidth) {
+        const pg = row.closest('.wp-page'), i = [...tr.children].indexOf(pg);
+        if (i >= 0 && i !== talkPagerIdx(tr)) { tr.scrollLeft = i * tr.clientWidth; talkPagerSync(tr); }
+      }
+      if (row.scrollIntoView) row.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (tr) tr.scrollTop = 0;
+    }
     // 별표·퀴즈에서 일본어로 표현 찾기 (말할 표현 > 들을 말 > 대화 > 롤플레이 > 간판 > 단어 순)
     let talkIndexCache = null;
     function talkIndex() {
@@ -5232,7 +5320,7 @@
       lids.forEach(lid => talkLessonRefs(lid).lines.forEach(add));
       Object.keys(TALK_LESSONS).filter(id => TALK_LESSONS[id].scenes && talkDay(id)).forEach(lid => talkRpLines(talkDay(lid)).forEach(add));
       lids.forEach(lid => talkLessonRefs(lid).signs.forEach(add));
-      talkVocabCats().forEach(c => { talkCatWords(c).forEach(add); talkCatWords(c, true).forEach(add); });
+      talkVocabCats().forEach(c => talkCatWords(c).forEach(add)); talkBasicWords().forEach(add);
       talkListenAll().forEach(d => { const R = talkListenRefs(d); R.lines.forEach(add); R.keys.forEach(add); });
       return (talkIndexCache = m);
     }
@@ -5414,6 +5502,7 @@
         ${talkDayDone(day) ? '<div class="tl-done">🎉 오늘 분량(약 2시간)을 모두 마쳤어요. 여행 전에 한 번 더 들어 두면 좋아요.</div>' : ''}
         ${ready ? `<div class="tl-steps">${steps.map((s, i) => `<button class="tl-step${i === talk.step ? ' active' : ''}${talkStepDone(day.id, i) ? ' done' : ''}" onclick="setTalkStep(${i})"><span class="tl-step-ic">${talkStepDone(day.id, i) ? '✓' : s.icon}</span><span>${s.name}</span><small>${s.min}분</small></button>`).join('')}</div>` : ''}
         <div id="tl-body">${body}</div>`;
+      talkPagerInit();
     }
     // ① 어제 복습: 앞 레슨 '말할 표현' + ⭐ 별표 표현을 한국어 보고 말하기
     function talkPrevLesson(day) {
@@ -5441,24 +5530,21 @@
       const back = `<button class="tl-backlink" onclick="stopSpeech(); talk.cards=null; talk.quiz=null; renderTalkLesson()">‹ 단어 목록</button>`;
       if (talk.cards && talk.cards.src === 'vstep') return back + talkCardsHtml();
       if (talk.quiz && talk.quiz.src === 'vstep') return back + talkQuizHtml();
-      const cats = talkDayCats(day), refs = talkDayWordRefs(), basics = talkDayWordRefs(true);
+      const refs = talkDayWordRefs(), all = day.review ? talkBookWords(day).length : refs.length;
       const known = refs.filter(r => talkWordKnown(r.ja)).length, nq = talkNq(day);
       return `
-        <div class="tl-tip">📒 <b>${day.review ? '이번 주 여행 단어 총복습' : '오늘 외울 여행 단어'} ${refs.length}개</b> (외움 ${known}) — 안내문·영수증·안내 방송·메뉴에 실제로 나오는 말이에요. ① 듣고 보기 → ② '일본어 가리기'로 뜻 떠올리기 → ③ 🃏 카드로 외우기 → ④ 📝 단어 퀴즈 ${nq}문제로 마무리 (못 외운 단어부터 나와요). 퀴즈를 끝내면 이 단계가 완료돼요.</div>
+        <div class="tl-tip">📒 <b>${day.review ? '이번 주 여행 단어 총복습' : '오늘 외울 여행 단어'} ${refs.length}개</b> (외움 ${known})${all > refs.length ? ` — 이번 주 ${all}개 중 못 외운 단어부터 100개` : ''} — 일본에 살면 안내문·영수증·안내 방송·메뉴에서 실제로 마주치는 N3 이상 단어예요. 50개씩 옆으로 넘겨 봐요. ① 듣고 보기 → ② '일본어 가리기'로 뜻 떠올리기 → ③ 🃏 카드로 외우기 → ④ 📝 단어 퀴즈 ${nq}문제로 마무리 (못 외운 단어부터 나와요). 퀴즈를 끝내면 이 단계가 완료돼요.</div>
         <div class="tl-ctrl"><button class="btn btn-sm btn-soft" onclick="talkPlayWords('#tl-body', talkDayWordRefs())">▶ 전체 듣기</button><button class="btn btn-sm btn-plain" onclick="talkStopMarks()">⏹</button>${talkHideSeg([['', '전부 보기'], ['ja', '일본어 가리기'], ['ko', '뜻 가리기']])}</div>
         <div class="tv-actions">
           <button class="btn btn-plain" onclick="startTalkCards(talkDayWordRefs(), 'vstep'); renderTalkLesson(); window.scrollTo(0, 0)">🃏 카드로 외우기</button>
           <button class="btn btn-primary" onclick="startTalkQuiz(talkWordQuiz(talkDayWordRefs(), talkNq(talkDay(talk.id))), 'vstep'); renderTalkLesson(); window.scrollTo(0, 0); talkQuizAuto()">📝 단어 퀴즈 ${nq}문제</button>
         </div>
-        ${cats.map(c => `<div class="tl-sec">${c.icon} ${escapeHtml(c.name)} <small>📍 ${escapeHtml(c.where)}</small></div>
-          <div class="ph-list${talk.hide ? ' hide-' + talk.hide : ''}">${talkCatWords(c).map(r => talkRow(r)).join('')}</div>`).join('')}
-        ${basics.length ? `<details class="tb-more" style="margin-top:14px;"><summary>📗 이 상황의 기본 단어 ${basics.length}개 — 아는지 가볍게 확인 (퀴즈엔 안 나와요)</summary>
-          <div class="ph-list${talk.hide ? ' hide-' + talk.hide : ''}">${basics.map(r => talkRow(r)).join('')}</div></details>` : ''}
+        ${talkPagerHtml('step:' + day.id, refs, p => talkWordListHtml(p, true))}
         ${talkNextBtn(day)}`;
     }
     function talkPlayWords(scope, list) {
       const sel = scope + ' .ph-list .ph-row';
-      speakSeq(list.map(r => talkSeqItem(r, 700)), () => talkMark(sel, -1), i => { talkMark(sel, i); const row = document.querySelectorAll(sel)[i]; if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' }); });
+      speakSeq(list.map(r => talkSeqItem(r, 700)), () => talkMark(sel, -1), i => { talkMark(sel, i); const row = document.querySelectorAll(sel)[i]; if (row) talkRevealRow(row); });
     }
     function talkViewHear(day) {
       const L = TALK_LESSONS[day.id], R = talkLessonRefs(day.id), b = L.basic;
@@ -5755,37 +5841,47 @@
       talkRerender();
     }
 
-    // --- 📒 여행 단어장 (여행 단어: 하루 50개 이상 · 기본 단어: N5~N4) ---
+    // --- 📒 여행 단어장 (여행 단어: 레슨 날짜별 50~100개 · 기초 단어: N5~N4 한 목록) — 50개씩 옆으로 넘김 ---
     function talkVBasic() { return talk.vkind === 'basic'; }
-    function setTalkVKind(k) { talkStopMarks(); talk.vkind = k; talk.vcat = null; talk.hide = ''; talk.cards = null; talk.quiz = null; renderTalkVocab(); }
+    function setTalkVKind(k) { talkStopMarks(); talk.vkind = k; talk.vday = null; talk.hide = ''; talk.cards = null; talk.quiz = null; renderTalkVocab(); }
+    function talkBookDays() { return TALK_PLAN.days.filter(d => !d.review && talkBookWords(d).length); }
+    // 단어장 본문: 듣기·가리기 → 카드·퀴즈 → 50개씩 쪽 (list = 같은 목록을 다시 만드는 식, 버튼 onclick용)
+    // 100개가 넘는 목록(기초 단어)은 카드·퀴즈를 지금 보고 있는 쪽 50개로
+    function talkWpSlice(key, refs) { const i = talk.wp[key] || 0; return refs.slice(i * TALK_WP, (i + 1) * TALK_WP); }
+    function talkWordBookHtml(refs, list, key, withCats, nq) {
+      const big = refs.length > TALK_DAY_MAX, known = refs.filter(r => talkWordKnown(r.ja)).length, notyet = refs.length - known;
+      const set = big ? `talkWpSlice('${key}', ${list})` : list;
+      nq = Math.min(nq, refs.length);
+      return `<div class="tl-ctrl"><button class="btn btn-sm btn-soft" onclick="talkPlayWords('#tvocab-view', ${list})">▶ 전체 듣기</button><button class="btn btn-sm btn-plain" onclick="talkStopMarks()">⏹</button>${talkHideSeg([['', '전부 보기'], ['ja', '일본어 가리기'], ['ko', '뜻 가리기']])}</div>
+        <div class="tv-actions">
+          <button class="btn btn-plain" onclick="startTalkCards(${big ? set : known && notyet ? `${list}.filter(r => !talkWordKnown(r.ja))` : list}, 'vocab'); renderTalkVocab(); window.scrollTo(0, 0)">🃏 ${big ? '이 쪽 50개 카드' : `카드${known && notyet ? ` (못 외운 ${notyet})` : ''}`}</button>
+          <button class="btn btn-primary" onclick="startTalkQuiz(talkWordQuiz(${set}, ${nq}), 'vocab'); renderTalkVocab(); window.scrollTo(0, 0); talkQuizAuto()">📝 ${big ? '이 쪽 ' : ''}퀴즈 ${nq}문제</button>
+        </div>
+        ${talkPagerHtml(key, refs, p => talkWordListHtml(p, withCats))}`;
+    }
     function renderTalkVocab() {
       talkRefs = [];
       const el = document.getElementById('tvocab-view'), basic = talkVBasic();
-      const back = `<button class="tl-backlink" onclick="stopSpeech(); talk.cards=null; talk.quiz=null; renderTalkVocab()">‹ ${talk.vcat ? '단어 목록' : '단어장'}</button>`;
+      const back = `<button class="tl-backlink" onclick="stopSpeech(); talk.cards=null; talk.quiz=null; renderTalkVocab()">‹ ${talk.vday || basic ? '단어 목록' : '단어장'}</button>`;
       if (talk.cards && talk.cards.src === 'vocab') { el.innerHTML = back + talkCardsHtml(); return; }
       if (talk.quiz && talk.quiz.src === 'vocab') { el.innerHTML = back + talkQuizHtml(); return; }
-      if (talk.vcat) {
-        const c = talkVocabCat(talk.vcat), refs = talkCatWords(c, basic), known = refs.filter(r => talkWordKnown(r.ja)).length, les = talkCatLesson(c.id);
-        const notyet = refs.filter(r => !talkWordKnown(r.ja)), nq = Math.min(basic ? 10 : 15, refs.length);
-        const list = `talkCatWords(talkVocabCat(talk.vcat), talkVBasic())`;
-        el.innerHTML = `<button class="tl-backlink" onclick="talkStopMarks(); talk.vcat=null; talk.hide=''; renderTalkVocab()">‹ ${basic ? '기본 단어' : '여행 단어'}</button>
-          <div class="tl-scene"><div class="tl-scene-t">${basic ? '📗' : c.icon} ${escapeHtml(c.name)}${basic ? ' · 기본 단어' : ''}</div><div class="tl-scene-s">📍 ${escapeHtml(c.where)}</div>
-            <div class="tl-scene-s">${refs.length}개 · 외움 ${known}${les ? ` · ${talkNo(les)} ${md(les.d)} 레슨` : ''}</div></div>
-          <div class="tl-ctrl"><button class="btn btn-sm btn-soft" onclick="talkPlayWords('#tvocab-view', ${list})">▶ 전체 듣기</button><button class="btn btn-sm btn-plain" onclick="talkStopMarks()">⏹</button>${talkHideSeg([['', '전부 보기'], ['ja', '일본어 가리기'], ['ko', '뜻 가리기']])}</div>
-          <div class="tv-actions">
-            <button class="btn btn-plain" onclick="startTalkCards(${known && notyet.length ? `${list}.filter(r => !talkWordKnown(r.ja))` : list}, 'vocab'); renderTalkVocab(); window.scrollTo(0, 0)">🃏 카드${known && notyet.length ? ` (못 외운 ${notyet.length})` : ''}</button>
-            <button class="btn btn-primary" onclick="startTalkQuiz(talkWordQuiz(${list}, ${nq}), 'vocab'); renderTalkVocab(); window.scrollTo(0, 0); talkQuizAuto()">📝 퀴즈 ${nq}문제</button>
-          </div>
-          <div class="ph-list${talk.hide ? ' hide-' + talk.hide : ''}">${refs.map(r => talkRow(r)).join('')}</div>`;
+      if (!basic && talk.vday) {   // 날짜별 단어장 하나
+        const d = talkDay(talk.vday), refs = talkBookWords(d), known = refs.filter(r => talkWordKnown(r.ja)).length;
+        el.innerHTML = `<button class="tl-backlink" onclick="talkStopMarks(); talk.vday=null; talk.hide=''; renderTalkVocab()">‹ 여행 단어</button>
+          <div class="tl-scene"><div class="tl-scene-t">📒 ${talkNo(d)} ${md(d.d)} · ${escapeHtml(d.title)}</div>
+            <div class="tl-scene-s">${talkDayCats(d).map(c => `${c.icon} ${escapeHtml(c.name)}`).join(' · ')}</div>
+            <div class="tl-scene-s">${refs.length}개 · 외움 ${known}</div></div>
+          ${talkWordBookHtml(refs, 'talkBookWords(talkDay(talk.vday))', 'book:' + d.id, true, 20)}`;
+        talkPagerInit();
         return;
       }
-      const trip = talkAllWords(), base = talkAllWords(true);
+      const trip = talkAllWords(), base = talkBasicWords();
       const all = basic ? base : trip, known = all.filter(r => talkWordKnown(r.ja)).length;
       el.innerHTML = `
-        <div class="seg tv-kind"><button class="${basic ? '' : 'active'}" onclick="setTalkVKind('trip')">✈️ 여행 단어 ${trip.length}</button><button class="${basic ? 'active' : ''}" onclick="setTalkVKind('basic')">📗 기본 단어 ${base.length}</button></div>
+        <div class="seg tv-kind"><button class="${basic ? '' : 'active'}" onclick="setTalkVKind('trip')">✈️ 여행 단어 ${trip.length}</button><button class="${basic ? 'active' : ''}" onclick="setTalkVKind('basic')">📗 기초 단어 ${base.length}</button></div>
         <div class="tl-tip">${basic
-          ? '📗 <b>기본 단어 (N5~N4)</b> — 이것·저것, 하나·둘, 오른쪽·왼쪽, 계단·엘리베이터처럼 이미 알 법한 말이에요. 레슨에서는 \'기본 단어\' 접기 안에 따로 보여 주고, 퀴즈에는 안 나와요. 가끔 카드로 빠르게 확인하세요.'
-          : '✈️ <b>여행 단어</b> — 후쿠오카 일정에서 실제로 마주칠 말만 모았어요. 가게 안내문(不定休·仕込み中), 영수증(但し書き·上様), 안내 방송(人身事故·振替輸送), 식품 표시(消費期限·要冷蔵), 이치란 주문표, 정식집 반찬, 시장 생선, 약 이름까지 — 살지 않으면 잘 못 보는 단어도 들어 있어요. 레슨마다 하루 50개 이상.'}
+          ? '📗 <b>기초 단어 (N5~N4)</b> — 이것·저것, 하나·둘, 오른쪽·왼쪽, 기본 인사처럼 이미 알 법한 말을 날짜 구분 없이 한 목록에 모았어요. 레슨 퀴즈에는 안 나와요. 50개씩 옆으로 넘기며 가볍게 확인하세요.'
+          : '✈️ <b>여행 단어</b> — 레슨 날짜별 단어장이에요. 가게 안내문(不定休·仕込み中), 영수증(但し書き·上様), 안내 방송(人身事故·振替輸送), 식품 표시(消費期限·要冷蔵), 택배 부재표(不在票)처럼 일본에 살면 실제로 마주치는 N3 이상 단어만 모았어요. 하루 50~100개, 50개씩 옆으로 넘겨 봐요.'}
           · 외움 ${known} / ${all.length}</div>
         <input class="tb-search" type="search" placeholder="🔍 한국어·일본어로 찾기" value="${escapeHtml(talk.vq)}" oninput="talk.vq=this.value; renderTalkVocabList()">
         <div id="tvocab-list"></div>`;
@@ -5794,20 +5890,25 @@
     function renderTalkVocabList() {
       talkRefs = [];
       const box = document.getElementById('tvocab-list'); if (!box) return;
-      const basic = talkVBasic(), cats = talkVocabCats().filter(c => talkCatWords(c, basic).length), q = talk.vq.trim().toLowerCase();
-      if (q) {   // 찾기는 여행·기본 단어 모두에서
-        const rows = talkAllWords().concat(talkAllWords(true)).filter(r => [r.ja, r.kana, r.ko, r.note].some(x => String(x || '').toLowerCase().includes(q)));
+      const basic = talkVBasic(), q = talk.vq.trim().toLowerCase();
+      if (q) {   // 찾기는 여행·기초 단어 모두에서
+        const rows = talkAllWords().concat(talkBasicWords()).filter(r => [r.ja, r.kana, r.ko, r.note].some(x => String(x || '').toLowerCase().includes(q)));
         box.innerHTML = rows.length ? `<div class="ph-list">${rows.map(r => talkRow(r)).join('')}</div>` : '<div class="talk-empty">찾는 단어가 없어요.</div>';
         return;
       }
-      const notyet = talkAllWords(basic).filter(r => stampV('z:w:' + r.ja) === 0);
+      if (basic) {   // 기초 단어: 날짜 없이 한 목록
+        box.innerHTML = talkWordBookHtml(talkBasicWords(), 'talkBasicWords()', 'basic', false, 10);
+        talkPagerInit();
+        return;
+      }
+      const notyet = talkAllWords().filter(r => stampV('z:w:' + r.ja) === 0), today = todayStr();
       box.innerHTML = `
-        ${notyet.length ? `<button class="quick-link" style="width:100%; margin-bottom:10px;" onclick="startTalkCards(talkAllWords(talkVBasic()).filter(r => stampV('z:w:' + r.ja) === 0), 'vocab'); renderTalkVocab()">🔁 아직 못 외운 ${basic ? '기본' : '여행'} 단어 카드<small>${notyet.length}개 · 카드 △·퀴즈 오답</small></button>` : ''}
-        <div class="vc-grid">${cats.map(c => {
-          const refs = talkCatWords(c, basic), k = refs.filter(r => talkWordKnown(r.ja)).length, les = talkCatLesson(c.id);
-          return `<button class="vc-card" onclick="talk.vcat='${c.id}'; talk.hide=''; renderTalkVocab(); window.scrollTo(0, 0)">
-            <span class="vc-top"><span class="vc-icon">${c.icon}</span>${les ? `<span class="tp-no">${talkNo(les)} ${md(les.d)}</span>` : ''}</span>
-            <span class="vc-name">${escapeHtml(c.name)}</span>
+        ${notyet.length ? `<button class="quick-link" style="width:100%; margin-bottom:10px;" onclick="startTalkCards(talkAllWords().filter(r => stampV('z:w:' + r.ja) === 0), 'vocab'); renderTalkVocab()">🔁 아직 못 외운 여행 단어 카드<small>${notyet.length}개 · 카드 △·퀴즈 오답</small></button>` : ''}
+        <div class="vc-grid">${talkBookDays().map(d => {
+          const refs = talkBookWords(d), k = refs.filter(r => talkWordKnown(r.ja)).length;
+          return `<button class="vc-card${d.d === today ? ' today' : ''}" onclick="talkStopMarks(); talk.vday='${d.id}'; talk.hide=''; renderTalkVocab(); window.scrollTo(0, 0)">
+            <span class="vc-top"><span class="vc-icon">${talkDayCats(d).map(c => c.icon).join('')}</span><span class="tp-no">${talkNo(d)} ${md(d.d)}</span></span>
+            <span class="vc-name">${escapeHtml(d.title)}</span>
             <span class="vc-count">${k} / ${refs.length}</span>
             <span class="vc-bar"><span style="width:${Math.round(k / refs.length * 100)}%"></span></span></button>`;
         }).join('')}</div>`;
