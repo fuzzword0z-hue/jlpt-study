@@ -780,6 +780,16 @@
     .tc-ans { text-align: center; background: var(--amber-bg); border-radius: 10px; padding: 10px 12px; margin: 4px 0; cursor: pointer; }
     .tc-ans .tc-ko { margin: 4px 0; }
     .tv-kind { margin-bottom: 10px; }
+    .ls-prog { font-size: 0.82rem; color: var(--text-2); margin: 0 2px 4px; }
+    .ls-prog .vc-bar { margin-top: 5px; }
+    .ls-ic { flex: 0 0 26px; font-size: 1.2rem; text-align: center; }
+    .ls-row .tp-title small { display: block; font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+    .dl-list.ls-hide .dl-line:not(.reveal) .dl-ja, .dl-list.ls-hide .dl-line:not(.reveal) .dl-ko { filter: blur(7px); user-select: none; }
+    .ls-q { margin-bottom: 8px; }
+    .ls-q .tq-q { font-size: 0.95rem; }
+    .ls-exp { font-size: 0.82rem; line-height: 1.6; color: var(--text-2); background: var(--surface-2); border-radius: 10px; padding: 9px 11px; margin-top: 8px; }
+    .ls-nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 18px; }
+    .ls-nav .btn { flex: 0 1 auto; padding: 11px 16px; }
     .tv-kind button { padding: 8px 6px; font-size: 0.86rem; }
     .vc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .vc-card { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--card-bg); cursor: pointer; text-align: left; }
@@ -1035,6 +1045,7 @@
     <section id="tab-tplan" class="tab-content"><div id="tplan-view"></div></section>
     <section id="tab-tlesson" class="tab-content"><div id="tlesson-view"></div></section>
     <section id="tab-tvocab" class="tab-content"><div id="tvocab-view"></div></section>
+    <section id="tab-tlisten" class="tab-content"><div id="tlisten-view"></div></section>
     <section id="tab-tbook" class="tab-content"><div id="tbook-view"></div></section>
     <section id="tab-tstar" class="tab-content"><div id="tstar-view"></div></section>
   </main>
@@ -1081,6 +1092,10 @@
     <button id="nav-tvocab" data-course="talk" class="nav-btn" onclick="switchTab('tvocab', this)">
       <span class="nav-icon">📒</span>
       <span>단어</span>
+    </button>
+    <button id="nav-tlisten" data-course="talk" class="nav-btn" onclick="switchTab('tlisten', this)">
+      <span class="nav-icon">🎧</span>
+      <span>듣기</span>
     </button>
     <button id="nav-tbook" data-course="talk" class="nav-btn" onclick="switchTab('tbook', this)">
       <span class="nav-icon">📗</span>
@@ -1140,6 +1155,8 @@
   <script src="audio/clips.js"></script>
   <script src="talk-data.js"></script>
   <script src="talk-vocab.js"></script>
+  <script src="talk-listen-data.js"></script>
+  <script src="audio/talk-clips.js"></script>
 
   <!-- PWA Service Worker -->
   <script>
@@ -5090,7 +5107,7 @@
       { id: 'n1', icon: '📕', name: 'N1', ready: false },
       { id: 'talk', icon: '✈️', name: '실용회화', ready: true }
     ];
-    const TALK_TABS = ['talk', 'tplan', 'tlesson', 'tvocab', 'tbook', 'tstar'];
+    const TALK_TABS = ['talk', 'tplan', 'tlesson', 'tvocab', 'tlisten', 'tbook', 'tstar'];
     function tabCourse(tab) { return tab === 'home' ? 'home' : TALK_TABS.includes(tab) ? 'talk' : 'n2'; }
     let course = 'home';
     function setCourse(c) {
@@ -5158,7 +5175,7 @@
     function talkMyVoice() { try { return localStorage.getItem('jp_talk_me') === 'M' ? 'M' : 'F'; } catch (e) { return 'F'; } }
     function setTalkMyVoice(v) { try { localStorage.setItem('jp_talk_me', v); } catch (e) {} talkRerender(); }
     function talkSpeaker(who, v) { return who === 'A' ? (talkMyVoice() === 'M' ? 'M2' : 'F2') : who === 'B' ? (v === 'M1' ? 'M' : 'F') : 'F'; }
-    const TALK_TTS_FIX = [[/9ホテル/g, 'ナインホテル'], [/Wi-Fi/g, 'ワイファイ'], [/ATM/g, 'エーティーエム'], [/QR/g, 'キューアール'], [/L\.O\./g, 'ラストオーダー'], [/[「」〜]/g, '']];
+    const TALK_TTS_FIX = [[/9ホテル/g, 'ナインホテル'], [/西新/g, 'にしじん'], [/櫛田神社前/g, 'くしだじんじゃまえ'], [/Lサイズ/g, 'エルサイズ'], [/Wi-Fi/g, 'ワイファイ'], [/ATM/g, 'エーティーエム'], [/QR/g, 'キューアール'], [/L\.O\./g, 'ラストオーダー'], [/[「」〜]/g, '']];
     function talkTtsText(t) { return TALK_TTS_FIX.reduce((s, [re, to]) => s.replace(re, to), String(t || '')); }
     // 미리 녹음한 파일이 있으면 파일로 (audio/talk-clips.js: { 레슨id: [키, …] } → audio/talk/레슨id/키.mp3, 내 대사 남성 목소리는 키+'m')
     function talkClip(lid, key, who) {
@@ -5215,6 +5232,7 @@
       Object.keys(TALK_LESSONS).filter(id => TALK_LESSONS[id].scenes && talkDay(id)).forEach(lid => talkRpLines(talkDay(lid)).forEach(add));
       lids.forEach(lid => talkLessonRefs(lid).signs.forEach(add));
       talkVocabCats().forEach(c => { talkCatWords(c).forEach(add); talkCatWords(c, true).forEach(add); });
+      talkListenAll().forEach(d => { const R = talkListenRefs(d); R.lines.forEach(add); R.keys.forEach(add); });
       return (talkIndexCache = m);
     }
     function talkStarOn(ja) { return stampV('z:s:' + ja) === 1; }
@@ -5258,6 +5276,7 @@
       if (on('tab-tlesson')) renderTalkLesson();
       else if (on('tab-tvocab')) renderTalkVocab();
       else if (on('tab-tstar')) renderTalkStar();
+      else if (on('tab-tlisten')) renderTalkListen();
       else if (on('tab-tbook')) renderTalkBookList();
     }
     function talkHideSeg(modes) {
@@ -5329,6 +5348,7 @@
         <div class="quick-links" style="margin-top:14px;">
           <button class="quick-link" onclick="switchTab('tplan')">📅 전체 일정<small>${md(TALK_PLAN.start)}~${md(TALK_PLAN.end)} · ${days.length}일 계획</small></button>
           <button class="quick-link" onclick="switchTab('tvocab')">📒 여행 단어장<small>가게·식당·시장·교통 ${words.length}개</small></button>
+          <button class="quick-link" onclick="switchTab('tlisten')">🎧 회화 듣기<small>여행 장면 50초 대화 ${talkListenAll().length}개 · ${talkListenAll().filter(talkListenDone).length}개 풀었어요</small></button>
           <button class="quick-link" onclick="switchTab('tbook')">📗 여행 회화집<small>상황별·날짜별 · 크게 보여 주기</small></button>
           <button class="quick-link" onclick="switchTab('tstar')">⭐ 복습<small>별표 ${stars}개 · 틀린 퀴즈 ${wrong}개</small></button>
         </div>`;
@@ -5815,6 +5835,89 @@
         ${stars.length ? `<div class="ph-list">${stars.map(r => talkRow(r)).join('')}</div>` : '<div class="talk-empty">아직 별표한 표현이 없어요.<br>레슨에서 ☆를 누르거나, 역할 연기에서 ×를 주면 여기에 모여요.</div>'}`;
     }
 
+    // --- 🎧 회화 듣기: 여행 장면 50초 대화 (talk-listen-data.js · 녹음 목록 audio/talk-clips.js) ---
+    // 기록: z:lq:대화id:문항 = 'o'·'x' (듣고 답하기 마지막 결과) · z:l:대화id = 'n/m' (질문을 다 풀었을 때 점수)
+    function talkListenAll() { return typeof TALK_LISTEN !== 'undefined' ? TALK_LISTEN : []; }
+    function talkListenRefs(d) {
+      return {
+        lines: d.lines.map((ln, i) => ({ ja: ln[1], ko: ln[2], who: ln[0], lid: d.id, key: 'l' + i, v: d.v, other: d.other })),
+        keys: (d.keys || []).map((k, i) => ({ ja: k[0], kana: k[1], ko: k[2], note: k[3], who: 'N', tts: (k[1] || k[0]).replace(/・/g, '、'), lid: d.id, key: 'k' + i }))
+      };
+    }
+    function talkListenSecs(d) { return typeof TALK_CLIP_SECS !== 'undefined' && TALK_CLIP_SECS[d.id] || 0; }
+    function talkListenDone(d) { const v = stampV('z:l:' + d.id); return typeof v === 'string' ? v : null; }
+    function renderTalkListen() {
+      talkRefs = [];
+      const el = document.getElementById('tlisten-view'), all = talkListenAll();
+      if (talk.ls) { const d = all.find(x => x.id === talk.ls); if (d) { el.innerHTML = talkListenDetail(d); return; } talk.ls = null; }
+      const done = all.filter(talkListenDone).length, groups = [];
+      all.forEach(d => { const k = d.when.split(' ')[0]; let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, items: [] }); g.items.push(d); });
+      const label = k => { const t = TALK_PLAN.tripDays.find(x => x.label.startsWith(k)); return t ? t.label : k; };
+      const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      el.innerHTML = `
+        <div class="tl-tip">🎧 여행 일정 순서대로 고른 실제 장면 대화 ${all.length}개예요 (하나에 50초 안팎). ① 대본을 가리고 두 번 듣기 → ② 질문 2개 풀기 → ③ 대본·뜻을 보며 다시 듣기 → ④ 🔁 따라 말하기 순서로 해 보세요. 대사는 녹음한 목소리로 나와요.</div>
+        <div class="ls-prog">질문까지 푼 대화 <b>${done}</b> / ${all.length}<div class="vc-bar"><span style="width:${all.length ? Math.round(done / all.length * 100) : 0}%"></span></div></div>
+        ${groups.map(g => `<div class="tp-week">${escapeHtml(label(g.k))}</div><div class="tp-list">${g.items.map(d => {
+          const st = talkListenDone(d), secs = talkListenSecs(d);
+          return `<button class="tp-row ls-row${st ? ' done' : ''}" onclick="openTalkListen('${d.id}')">
+            <span class="ls-ic">${d.icon}</span><span class="tp-title">${escapeHtml(d.title)}<small>${escapeHtml(d.when.split(' ')[1] || '')} · ${escapeHtml(d.where)}</small></span>
+            <span class="tp-st">${st ? '✓ ' + st : secs ? time(secs) : ''}</span></button>`;
+        }).join('')}</div>`).join('')}
+        <div class="tl-sub">가게 이름·메뉴·가격은 연습용 예시예요. 실제와 다를 수 있어요.</div>`;
+    }
+    function openTalkListen(id) {
+      const d = talkListenAll().find(x => x.id === id); if (!d) return;
+      stopSpeech();
+      talk.ls = id;
+      talk.lsShow = talkListenDone(d) ? 'ko' : 'none';   // 처음 듣는 대화는 대본을 가린 채로
+      talk.lsOpts = d.qs.map(q => shuffle(q.o.map((t, k) => ({ t, ok: k === 0 }))));
+      talk.lsPick = d.qs.map(() => null);
+      renderTalkListen(); window.scrollTo(0, 0);
+    }
+    function talkListenDetail(d) {
+      const all = talkListenAll(), i = all.indexOf(d), R = talkListenRefs(d), show = talk.lsShow, secs = talkListenSecs(d);
+      const cls = show === 'none' ? ' ls-hide' : show === 'ja' ? ' hide-ko' : '';
+      const lines = R.lines.map((r, k) => `<div class="dl-line who-${r.who}" data-i="${k}" onclick="this.classList.add('reveal'); talkPlay(${tref(r)})"><span class="dl-who">${r.who === 'A' ? '나' : escapeHtml(d.other)}</span><div class="dl-txt"><div class="dl-ja">${escapeHtml(r.ja)}</div><div class="dl-ko">${escapeHtml(r.ko)}</div><div class="dl-cue">🗣️ 따라 말해 보세요</div></div></div>`).join('');
+      const qs = d.qs.map((q, qi) => {
+        const pick = talk.lsPick[qi], opts = talk.lsOpts[qi], answered = pick != null;
+        return `<div class="tq-card ls-q"><div class="tq-q">Q${qi + 1}. ${escapeHtml(q.q)}</div>
+          <div class="listen-opts">${opts.map((o, k) => `<button class="listen-opt${answered ? (o.ok ? ' correct' : k === pick ? ' wrong' : '') : ''}" ${answered ? 'disabled' : ''} onclick="pickTalkListen(${qi}, ${k})">${escapeHtml(o.t)}</button>`).join('')}</div>
+          ${answered ? `<div class="ls-exp">${opts[pick].ok ? '⭕ 정답!' : '❌ 아쉬워요.'} ${escapeHtml(q.d)}</div>` : ''}</div>`;
+      }).join('');
+      return `
+        <button class="tl-backlink" onclick="stopSpeech(); talk.ls=null; renderTalkListen()">‹ 🎧 듣기 목록</button>
+        <div class="tl-scene"><div class="tl-scene-t">${d.icon} ${i + 1}. ${escapeHtml(d.title)}</div>
+          <div class="tl-scene-s">📍 ${escapeHtml(d.when)} · ${escapeHtml(d.where)}</div>
+          <div class="tl-scene-s">${escapeHtml(d.setting)}</div>
+          <div class="tl-scene-s">나 ↔ ${escapeHtml(d.other)}${secs ? ` · 약 ${secs}초` : ''}</div></div>
+        <div class="tl-ctrl"><button class="btn btn-sm btn-soft" onclick="talkPlayListen(false)">▶ 전체 듣기</button><button class="btn btn-sm btn-soft" onclick="talkPlayListen(true)">🔁 따라 말하기</button><button class="btn btn-sm btn-plain" onclick="talkStopMarks()">⏹</button></div>
+        <div class="tl-ctrl"><div class="seg">${[['none', '대본 가리기'], ['ja', '일본어만'], ['ko', '일본어+뜻']].map(([v, l]) => `<button class="${show === v ? 'active' : ''}" onclick="talk.lsShow='${v}'; renderTalkListen()">${l}</button>`).join('')}</div>${talkVoiceSeg()}</div>
+        <div class="dl-list ls-lines${cls}">${lines}</div>
+        ${show === 'none' ? '<div class="tl-sub">가린 줄을 누르면 그 줄만 보이고 다시 들려요.</div>' : ''}
+        <div class="tl-sec">❓ 듣고 답하기 <small>대본을 보기 전에 풀어 보세요</small></div>
+        ${qs}
+        <div class="tl-sec">💡 핵심 표현 <small>☆를 누르면 ⭐ 복습에 모여요</small></div>
+        <div class="ph-list">${R.keys.map(r => talkRow(r)).join('')}</div>
+        <div class="ls-nav">${i > 0 ? `<button class="btn btn-plain" onclick="openTalkListen('${all[i - 1].id}')">‹ 이전</button>` : '<span></span>'}${i < all.length - 1 ? `<button class="btn btn-primary" onclick="openTalkListen('${all[i + 1].id}')">다음 대화 ›</button>` : ''}</div>`;
+    }
+    function pickTalkListen(qi, k) {
+      const d = talkListenAll().find(x => x.id === talk.ls); if (!d || talk.lsPick[qi] != null) return;
+      talk.lsPick[qi] = k;
+      setStamp(`z:lq:${d.id}:${qi}`, talk.lsOpts[qi][k].ok ? 'o' : 'x');
+      if (talk.lsPick.every(p => p != null)) setStamp('z:l:' + d.id, `${talk.lsPick.filter((p, j) => talk.lsOpts[j][p].ok).length}/${d.qs.length}`);
+      persist(); renderTalkListen();
+    }
+    // 전체 듣기 · 따라 말하기(한 줄 듣고 → 쉬는 동안 따라 하기)
+    function talkPlayListen(shadow) {
+      const d = talkListenAll().find(x => x.id === talk.ls); if (!d) return;
+      const R = talkListenRefs(d), sel = '#tlisten-view .ls-lines .dl-line', items = [];
+      R.lines.forEach(r => { items.push(talkSeqItem(r, shadow ? 250 : 500)); if (shadow) items.push({ pause: Math.min(6500, 1300 + r.ja.length * 170) }); });
+      speakSeq(items, () => { talkMark(sel, -1); talkMark(sel, -1, 'cue'); }, i => {
+        const li = shadow ? Math.floor(i / 2) : i;
+        talkMark(sel, li); talkMark(sel, shadow && i % 2 === 1 ? li : -1, 'cue');
+      });
+    }
+
     // --- 📗 여행 회화집: 상황별(레슨) · 날짜별(여행 일정) · 찾기, 점원에게 크게 보여 주기 ---
     function renderTalkBook() {
       const chips = [['all', '상황별 전체']].concat(TALK_PLAN.tripDays.map(x => [x.d, x.label]));
@@ -5869,6 +5972,7 @@
         tplan: '회화 일정',
         tlesson: '회화 레슨',
         tvocab: '여행 단어장',
+        tlisten: '회화 듣기',
         tbook: '여행 회화집',
         tstar: '회화 복습',
         today: '오늘의 학습',
@@ -5887,6 +5991,7 @@
       if (tab === 'tplan') renderTalkPlan();
       if (tab === 'tlesson') renderTalkLesson();
       if (tab === 'tvocab') renderTalkVocab();
+      if (tab === 'tlisten') renderTalkListen();
       if (tab === 'tbook') renderTalkBook();
       if (tab === 'tstar') renderTalkStar();
       if (tab === 'today') renderToday();
