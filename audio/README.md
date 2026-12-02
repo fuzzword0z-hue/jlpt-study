@@ -8,3 +8,12 @@
 - 음성 합성: Style-Bert-VITS2
 - 목소리 모델: litagin/style_bert_vits2_jvnv (jvnv-F1-jp · jvnv-F2-jp · jvnv-M1-jp · jvnv-M2-jp) — JVNV 코퍼스로 학습, CC BY-SA 4.0
 - 이 폴더의 음성 파일도 CC BY-SA 4.0을 따릅니다.
+
+## 실용회화 음성 (`talk/`)
+
+실용회화 코스의 🎧 회화 듣기 대화(`talk-listen-data.js`)와 레슨 대화·롤플레이 장면(`talk-data.js`)을 같은 방법으로 녹음한 파일입니다.
+
+- 파일: `talk/대화id/키.mp3` (l줄 = 대사, l줄m = 내 대사 남성 목소리, k번호 = 핵심 표현)
+- 레슨: `talk/레슨id/키.mp3` (d대화_줄 = 레슨 대화, r장면_줄 = 복습 롤플레이 장면, 끝의 m = 내 대사 남성 목소리)
+- 목록: `talk-clips.js` (녹음 스크립트가 만든 파일 — 직접 고치지 않음)
+- 목소리: 상대 = jvnv-F1 · jvnv-M1, 내 대사 = jvnv-F2(여) · jvnv-M2(남), 핵심 표현 = jvnv-F1
