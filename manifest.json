@@ -1,6 +1,6 @@
 {
-  "name": "JLPT Focus Study",
-  "short_name": "JLPT 스터디",
+  "name": "日本語",
+  "short_name": "日本語",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
