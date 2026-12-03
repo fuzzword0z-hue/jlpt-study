@@ -614,7 +614,7 @@
     .course-chip { font-weight: 800; color: var(--primary); font-size: 0.8rem; padding: 4px 9px; }
     body.course-home #course-chip, body.course-home nav { display: none; }
     body:not(.course-n2) #day-select { display: none; }
-    body.course-talk .nav-btn[data-course="n2"], body.course-n2 .nav-btn[data-course="talk"], body.course-home .nav-btn { display: none; }
+    body.course-n2 .nav-btn:not([data-course="n2"]), body.course-talk .nav-btn:not([data-course="talk"]), body.course-jpt .nav-btn:not([data-course="jpt"]), body.course-home .nav-btn { display: none; }
     .home-title { text-align: center; font-size: 2.6rem; font-weight: 900; letter-spacing: 0.15em; color: var(--heading); margin: 30px 0 24px; }
     .course-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .course-card { position: relative; min-height: 140px; padding: 18px 12px; border-radius: 18px; border: 1px solid var(--border); background: var(--card-bg); box-shadow: 0 2px 10px var(--shadow); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; overflow: hidden; }
@@ -624,7 +624,7 @@
     .cc-icon { font-size: 2.4rem; line-height: 1; }
     .cc-name { font-size: 1.15rem; font-weight: 800; color: var(--heading); }
     .cc-soon { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); background: var(--tag-bg); border-radius: 10px; padding: 2px 9px; }
-    .c-base { --cc: #10b981; } .c-n2 { --cc: #2563eb; } .c-n1 { --cc: #e11d48; } .c-talk { --cc: #f59e0b; }
+    .c-base { --cc: #10b981; } .c-n2 { --cc: #2563eb; } .c-n1 { --cc: #e11d48; } .c-talk { --cc: #f59e0b; } .c-jpt { --cc: #7c3aed; }
 
     /* ===== ✈️ 실용회화 ===== */
     :root { --talk: #ea580c; }
@@ -774,6 +774,70 @@
     .tl-steps { gap: 3px; }
     .tl-step { padding: 6px 1px; }
     .tv-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+    /* ===== 📙 JPT 코스 ===== */
+    .jpt-head { background: linear-gradient(135deg, #4c1d95, #7c3aed); }
+    .jp-task { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px; margin-top: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--card-bg); cursor: pointer; text-align: left; color: var(--text); }
+    .jp-task.done { border-color: var(--green-border); background: var(--green-bg-2); }
+    .jp-task-ic { flex: 0 0 30px; font-size: 1.3rem; text-align: center; }
+    .jp-task-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.92rem; color: var(--heading); }
+    .jp-task-b small { font-size: 0.74rem; color: var(--text-muted); font-weight: normal; line-height: 1.45; }
+    .jp-task-m { font-size: 0.76rem; color: var(--primary); font-weight: 700; white-space: nowrap; }
+    .jp-plan { display: grid; gap: 2px; margin: 4px 0 10px; }
+    .jp-plan-row { display: flex; gap: 10px; align-items: baseline; padding: 7px 8px; border-radius: 8px; font-size: 0.84rem; }
+    .jp-plan-row > span { flex: 0 0 44px; color: var(--text-muted); font-weight: 700; font-size: 0.78rem; }
+    .jp-plan-row small { display: block; color: var(--text-muted); font-size: 0.74rem; }
+    .jp-plan-row.now { background: var(--sky-bg); }
+    .jp-dates { display: flex; gap: 10px; flex-wrap: wrap; font-size: 0.82rem; color: var(--text-2); }
+    .jp-dates input { margin-left: 4px; padding: 5px 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--card-bg); color: var(--text); font-size: 0.82rem; }
+    .jp-checks { display: grid; gap: 8px; margin-top: 10px; font-size: 0.88rem; }
+    .jp-parts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+    .jp-part { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--card-bg); cursor: pointer; text-align: left; color: var(--text); }
+    .jp-part-top { display: flex; justify-content: space-between; width: 100%; align-items: center; }
+    .jp-part-no { font-size: 0.72rem; font-weight: 800; color: #7c3aed; }
+    .jp-part-ic { font-size: 1.3rem; }
+    .jp-part-name { font-size: 0.92rem; font-weight: 800; color: var(--heading); }
+    .jp-part-name small { display: block; font-size: 0.7rem; font-weight: normal; color: var(--text-muted); }
+    .jp-part-note { font-size: 0.74rem; color: var(--text-2); line-height: 1.45; }
+    .jp-part-st { font-size: 0.74rem; color: var(--text-muted); }
+    .jp-card .jp-q { font-size: 1.02rem; font-weight: 700; color: var(--heading); line-height: 1.7; margin: 6px 0 2px; }
+    .jp-qko { font-size: 0.78rem; color: var(--text-muted); margin-bottom: 8px; }
+    .jp-tag { display: inline-block; font-size: 0.7rem; font-weight: 700; color: #7c3aed; background: var(--tag-bg); border-radius: 6px; padding: 2px 7px; }
+    .jp-tip { font-size: 0.84rem; color: var(--text-2); margin: 6px 0; }
+    .jp-sent { line-height: 2.3; }
+    .jp-u { text-decoration: underline; text-underline-offset: 4px; }
+    .jp-u sub { font-size: 0.62rem; color: #7c3aed; font-weight: 800; margin-left: 1px; }
+    .jp-blank { color: var(--primary); }
+    .jp-scene { display: flex; gap: 10px; align-items: flex-start; background: var(--surface-2); border: 1px dashed var(--border-strong); border-radius: 12px; padding: 12px; margin: 6px 0; font-size: 0.92rem; line-height: 1.6; }
+    .jp-scene-ic { font-size: 2rem; line-height: 1; }
+    .jp-scene-t { font-size: 0.7rem; color: var(--text-muted); font-weight: 700; }
+    .jp-pass-box { margin: 6px 0 8px; }
+    .jp-pass-box > summary { font-size: 0.8rem; font-weight: 700; color: var(--primary); cursor: pointer; padding: 4px 0; }
+    .jp-pass { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; font-size: 0.92rem; line-height: 1.8; }
+    .jp-pass p { margin: 0 0 6px; }
+    .jp-pass-t { font-weight: 800; color: var(--heading); margin-bottom: 4px; font-size: 0.86rem; }
+    .jp-audio { display: flex; align-items: center; gap: 10px; margin: 8px 0; min-height: 8px; }
+    .jp-playing { font-size: 0.82rem; color: var(--text-muted); }
+    .jp-audio .btn { flex: 0 0 auto; width: auto; padding: 8px 16px; }
+    #jpt-today .tt-label { color: #7c3aed; }
+    .jp-opt b { color: #7c3aed; margin-right: 4px; }
+    .jp-timer { margin-left: 8px; font-weight: 800; color: var(--accent-red); }
+    .jp-skip { display: block; margin: 10px auto 0; }
+    .jp-script > summary { font-size: 0.8rem; font-weight: 700; color: var(--primary); cursor: pointer; padding: 8px 0 4px; }
+    .jp-line { display: flex; flex-direction: column; gap: 1px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 0.86rem; line-height: 1.55; }
+    .jp-line b { font-weight: 600; color: var(--heading); }
+    .jp-line span { font-size: 0.78rem; color: var(--text-muted); }
+    .jp-est { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin: 10px 0 4px; }
+    .jp-est > div { background: var(--surface-2); border-radius: 10px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; }
+    .jp-est span { font-size: 0.72rem; color: var(--text-muted); }
+    .jp-est b { font-size: 1.3rem; color: var(--heading); }
+    .jp-est small { font-size: 0.7rem; color: var(--text-muted); }
+    .jp-est .sum { background: var(--sky-bg); }
+    .jp-ptable { margin: 10px 0; width: 100%; }
+    .jp-hist { width: 100%; }
+    .jp-good { color: var(--green-text); } .jp-ok { color: var(--primary); } .jp-low { color: var(--red-text); }
+    .jp-wrong { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font-size: 0.86rem; line-height: 1.6; }
+    .jp-wrong-h { font-weight: 700; color: var(--red-text); margin-bottom: 4px; }
+    .jp-wrong-e { color: var(--text-2); margin-top: 4px; }
     /* 단어 50개씩 쪽 — 옆으로 밀어 넘김 (스크롤 스냅) */
     .wp-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
     .wp-nav { flex: 0 0 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-bg); color: var(--primary); font-size: 1.1rem; font-weight: 800; cursor: pointer; }
@@ -1061,6 +1125,12 @@
     <section id="tab-tlisten" class="tab-content"><div id="tlisten-view"></div></section>
     <section id="tab-tbook" class="tab-content"><div id="tbook-view"></div></section>
     <section id="tab-tstar" class="tab-content"><div id="tstar-view"></div></section>
+    <!-- 📙 JPT 코스 (jpt.js) -->
+    <section id="tab-jpt" class="tab-content"><div id="jpt-today"></div></section>
+    <section id="tab-jprac" class="tab-content"><div id="jprac-view"></div></section>
+    <section id="tab-jmock" class="tab-content"><div id="jmock-view"></div></section>
+    <section id="tab-jrec" class="tab-content"><div id="jrec-view"></div></section>
+    <section id="tab-jrun" class="tab-content"><div id="jrun-view"></div></section>
   </main>
 
   <!-- 회화집: 점원에게 크게 보여 주기 -->
@@ -1118,6 +1188,22 @@
       <span class="nav-icon">⭐</span>
       <span>복습</span>
     </button>
+    <button id="nav-jpt" data-course="jpt" class="nav-btn" onclick="switchTab('jpt', this)">
+      <span class="nav-icon">☀️</span>
+      <span>오늘</span>
+    </button>
+    <button id="nav-jprac" data-course="jpt" class="nav-btn" onclick="switchTab('jprac', this)">
+      <span class="nav-icon">✏️</span>
+      <span>파트 연습</span>
+    </button>
+    <button id="nav-jmock" data-course="jpt" class="nav-btn" onclick="switchTab('jmock', this)">
+      <span class="nav-icon">🧪</span>
+      <span>모의고사</span>
+    </button>
+    <button id="nav-jrec" data-course="jpt" class="nav-btn" onclick="switchTab('jrec', this)">
+      <span class="nav-icon">📊</span>
+      <span>기록</span>
+    </button>
   </nav>
 
   <!-- 설정 시트 (기기별 저장) -->
@@ -1171,6 +1257,8 @@
   <script src="talk-vocab.js"></script>
   <script src="talk-listen-data.js"></script>
   <script src="audio/talk-clips.js"></script>
+  <script src="jpt-data.js"></script>
+  <script src="audio/jpt-clips.js"></script>
 
   <!-- PWA Service Worker -->
   <script>
@@ -1201,10 +1289,11 @@
       // 로드맵: 각 구간은 until 날짜까지 (오늘 탭 안내 문구·통계 탭 계획표)
       roadmap: [
         { until: '2026-12-31', label: 'N2 공부 이어서', note: "단어장으로 외운 단어는 어휘 암기 확인(하루 2세트)으로, 틀린 단어는 다음 날 '틀린 어휘 다시'로. 남은 DAY를 이어서 풀고, DAY 39(보충 문법)까지 끝내면 실전형·미니 모의고사가 나옵니다." },
-        { until: '2027-01-17', label: 'N2 복습', note: '새 DAY보다 지금까지 한 것을 다지기 — 틀린 어휘 다시 · 📒 독해 노트 퀴즈(⭐ 모름 모음) · 문법 ④⑤⑥ · 📘 연습문제 · 틀린 청해' },
-        { until: '2027-01-24', label: 'N1 준비 주간', note: '독해 › 심화(N1) 칼럼으로 긴 글 워밍업 · 실물 N1 단어장 시작 · 1/25부터 N1 DAY' },
-        { until: '2027-04-04', label: 'N1 전반 50%', note: 'N1 DAY 1~30 · 4/4 판정 모의고사로 7월 응시 신청 여부 결정 (한국 접수 공고 확인)' },
-        { until: '2027-07-03', label: 'N1 후반 · 실전', note: 'N1 DAY 31~60 · 모의고사 · 약점 보강 (12월 응시로 바꾸면 시험일 재설정)' }
+        { until: '2027-01-17', label: 'N2 복습', note: '새 DAY보다 지금까지 한 것을 다지기 — 틀린 어휘 다시 · 📒 독해 노트 퀴즈(⭐ 모름 모음) · 문법 ④⑤⑥ · 📘 연습문제 · 틀린 청해 · 📙 JPT 맛보기 하루 10분' },
+        { until: '2027-02-21', label: 'JPT 1차 실전 (2/21)', note: '📙 JPT 코스가 중심 — 평일 청해·독해 세트, 주말 모의고사. N1은 실물 단어장만 하루 20개씩 가볍게 시작' },
+        { until: '2027-04-04', label: 'N1 시작', note: '2/22부터 N1 DAY 1~20 · JPT는 화·금 세트로 유지 · 4/4 판정 모의고사로 7월 응시 신청 여부 결정 (한국 접수 공고 확인)' },
+        { until: '2027-05-31', label: 'N1 · JPT 2차 (5월)', note: 'N1 DAY 21~40 · 5월 JPT 2차 전 2주는 📙 JPT 코스 실전 일정' },
+        { until: '2027-07-03', label: 'N1 후반 · 실전', note: 'N1 DAY 41~60 · 모의고사 · 약점 보강 (12월 응시로 바꾸면 시험일 재설정)' }
       ],
       // 본시험형 모의고사를 볼 날 (그날 '오늘' 탭에 나옴. 사흘 안에 미리 봤으면 빠짐, 다른 날은 모의고사 메뉴에서 언제든)
       realMockDays: ['2026-11-09', '2026-11-16', '2026-11-30'],
@@ -5119,14 +5208,15 @@
       { id: 'base', icon: '📗', name: '기초~N3', ready: false },
       { id: 'n2', icon: '📘', name: 'N2', ready: true },
       { id: 'n1', icon: '📕', name: 'N1', ready: false },
+      { id: 'jpt', icon: '📙', name: 'JPT', ready: true },
       { id: 'talk', icon: '✈️', name: '실용회화', ready: true }
     ];
     const TALK_TABS = ['talk', 'tplan', 'tlesson', 'tvocab', 'tlisten', 'tbook', 'tstar'];
-    function tabCourse(tab) { return tab === 'home' ? 'home' : TALK_TABS.includes(tab) ? 'talk' : 'n2'; }
+    function tabCourse(tab) { return tab === 'home' ? 'home' : TALK_TABS.includes(tab) ? 'talk' : typeof JPT_TABS !== 'undefined' && JPT_TABS.includes(tab) ? 'jpt' : 'n2'; }
     let course = 'home';
     function setCourse(c) {
       course = c;
-      document.body.classList.remove('course-home', 'course-n2', 'course-talk');
+      document.body.classList.remove('course-home', 'course-n2', 'course-talk', 'course-jpt');
       document.body.classList.add('course-' + c);
       const info = COURSES.find(x => x.id === c);
       document.getElementById('course-chip').textContent = info ? `‹ ${info.icon} ${info.name}` : '';
@@ -5135,7 +5225,7 @@
       document.getElementById('home-courses').innerHTML = COURSES.map(c => `<button class="course-card c-${c.id}" ${c.ready ? `onclick="enterCourse('${c.id}')"` : 'disabled'}>
           <span class="cc-icon">${c.icon}</span><span class="cc-name">${c.name}</span>${c.ready ? '' : '<span class="cc-soon">준비 중</span>'}</button>`).join('');
     }
-    function enterCourse(c) { switchTab(c === 'talk' ? 'talk' : 'today'); window.scrollTo(0, 0); }
+    function enterCourse(c) { switchTab(c === 'talk' ? 'talk' : c === 'jpt' ? 'jpt' : 'today'); window.scrollTo(0, 0); }
     function goHome() { switchTab('home'); window.scrollTo(0, 0); }
 
     // ===== ✈️ 실용회화 코스 (데이터: talk-data.js · talk-vocab.js) =====
@@ -6064,12 +6154,13 @@
       if (prev && prev.id === 'tab-vocab' && tab !== 'vocab' && listenPlayingId) stopListen();   // 장면 모범 대화
       if (prev && prev.id === 'tab-quiz' && tab !== 'quiz' && mock) stopSpeech();
       if (prev && TALK_TABS.includes(prev.id.slice(4)) && prev.id !== `tab-${tab}`) stopSpeech();   // 회화 소리는 화면을 떠나면 멈춤
+      if (prev && prev.id === 'tab-jrun' && tab !== 'jrun') stopSpeech();                         // JPT 문제 소리도
       setCourse(tabCourse(tab));
       document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
       document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
 
       document.getElementById(`tab-${tab}`).classList.add('active');
-      const navBtn = btn || document.getElementById(`nav-${tab}`) || (tab === 'stats' ? document.getElementById('nav-today') : null);
+      const navBtn = btn || document.getElementById(`nav-${tab}`) || (tab === 'stats' ? document.getElementById('nav-today') : tab === 'jrun' && typeof jr !== 'undefined' && jr ? document.getElementById(`nav-${jr.from}`) : null);
       if (navBtn) navBtn.classList.add('active');
 
       // 모바일 헤더 폭에 맞추어 타이틀 길이 최적화
@@ -6082,6 +6173,11 @@
         tlisten: '회화 듣기',
         tbook: '여행 회화집',
         tstar: '회화 복습',
+        jpt: 'JPT 오늘',
+        jprac: 'JPT 파트별 연습',
+        jmock: 'JPT 모의고사',
+        jrec: 'JPT 기록',
+        jrun: 'JPT 실전',
         today: '오늘의 학습',
         vocab: 'N2 어휘 문제',
         reading: 'N2 독해',
@@ -6101,6 +6197,11 @@
       if (tab === 'tlisten') renderTalkListen();
       if (tab === 'tbook') renderTalkBook();
       if (tab === 'tstar') renderTalkStar();
+      if (tab === 'jpt') renderJptToday();
+      if (tab === 'jprac') renderJptPractice();
+      if (tab === 'jmock') renderJptMock();
+      if (tab === 'jrec') renderJptRecord();
+      if (tab === 'jrun') renderJptRun();
       if (tab === 'today') renderToday();
       if (tab === 'vocab') renderVocab();
       if (tab === 'reading') renderReading();
@@ -6150,8 +6251,10 @@
       if (document.visibilityState !== 'visible') return;
       if (document.getElementById('tab-today').classList.contains('active')) renderToday();
       if (document.getElementById('tab-talk').classList.contains('active')) renderTalkToday();
+      if (document.getElementById('tab-jpt').classList.contains('active')) renderJptToday();
     });
   </script>
+  <script src="jpt.js"></script>
 
 </body>
 </html>
